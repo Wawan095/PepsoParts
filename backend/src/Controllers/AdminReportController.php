@@ -143,17 +143,44 @@ class AdminReportController
         }
         fputcsv($out, [], ';');
 
+        // Items sold breakdown
+        if (!empty($data['items_sold'])) {
+            fputcsv($out, ['RINCIAN BARANG TERJUAL', '', '', '', ''], ';');
+            fputcsv($out, ['Kode Part', 'Nama Produk', 'Varian', 'Jumlah Terjual', 'Total Omset (Rp)'], ';');
+            foreach ($data['items_sold'] as $item) {
+                fputcsv($out, [
+                    $item['product_code'],
+                    $item['product_name'],
+                    $item['variant_name'] ?: '-',
+                    $item['quantity_sold'],
+                    $item['total_revenue'],
+                ], ';');
+            }
+            fputcsv($out, [], ';');
+        }
+
         // Orders detail
-        fputcsv($out, ['DETAIL PESANAN', '', '', ''], ';');
+        fputcsv($out, ['DETAIL PESANAN', '', '', '', '', '', ''], ';');
         fputcsv($out, [
             'Kode Pesanan', 'Nama Pelanggan', 'WhatsApp',
-            'Total (Rp)', 'Status', 'Tanggal',
+            'Barang yang Dibeli', 'Total (Rp)', 'Status', 'Tanggal',
         ], ';');
         foreach ($data['orders'] as $order) {
+            $itemsText = '';
+            if (!empty($order['items'])) {
+                $itemsParts = [];
+                foreach ($order['items'] as $it) {
+                    $v = !empty($it['variant_name']) ? " ({$it['variant_name']})" : '';
+                    $itemsParts[] = "{$it['product_name']}{$v} [{$it['quantity']}x @ " . number_format((float)$it['unit_price'], 0, ',', '.') . "]";
+                }
+                $itemsText = implode('; ', $itemsParts);
+            }
+
             fputcsv($out, [
                 $order['order_code'],
                 $order['customer_name'],
                 $order['customer_whatsapp'],
+                $itemsText ?: '-',
                 $order['total_amount'],
                 $this->statusLabel($order['status']),
                 $order['created_at'],

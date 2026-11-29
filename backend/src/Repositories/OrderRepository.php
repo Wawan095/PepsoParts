@@ -59,7 +59,26 @@ class OrderRepository
 
             $productRepo = new ProductRepository();
 
+            // Consolidate duplicate items if any
+            $consolidatedItems = [];
             foreach ($data['items'] as $item) {
+                $pid = (int)($item['product_id'] ?? 0);
+                $vid = (int)($item['variant_id'] ?? 0);
+                $qty = (int)($item['quantity'] ?? 0);
+                if ($pid <= 0 || $qty <= 0) continue;
+                $key = "{$pid}:{$vid}";
+                if (isset($consolidatedItems[$key])) {
+                    $consolidatedItems[$key]['quantity'] += $qty;
+                } else {
+                    $consolidatedItems[$key] = [
+                        'product_id' => $pid,
+                        'variant_id' => $vid,
+                        'quantity'   => $qty,
+                    ];
+                }
+            }
+
+            foreach ($consolidatedItems as $item) {
                 $productId = (int)$item['product_id'];
                 $variantId = (int)($item['variant_id'] ?? 0);
                 $qty       = (int)$item['quantity'];
@@ -157,7 +176,7 @@ class OrderRepository
             $stmt->execute([
                 $orderCode,
                 $publicToken,
-                $data['customer_id'] ?? null,
+                !empty($data['customer_id']) ? (int)$data['customer_id'] : null,
                 $data['customer_name'],
                 $data['customer_whatsapp'],
                 $data['customer_address'],
@@ -666,7 +685,7 @@ class OrderRepository
 
         // By category
         $catStmt = $this->db->prepare(
-            "SELECT c.name as category,
+            "SELECT COALESCE(c.name, 'Lainnya') as category,
                     SUM(oi.quantity) as items_sold,
                     SUM(oi.subtotal) as revenue
              FROM order_items oi
@@ -681,9 +700,25 @@ class OrderRepository
         $catStmt->execute([$dateFrom, $dateTo]);
         $byCategory = $catStmt->fetchAll(PDO::FETCH_ASSOC);
 
+        // Items sold detail (rincian barang yang dibeli / terjual)
+        $itemsSoldStmt = $this->db->prepare(
+            "SELECT oi.product_code, oi.product_name, oi.variant_name,
+                    SUM(oi.quantity) as quantity_sold,
+                    SUM(oi.subtotal) as total_revenue,
+                    COUNT(DISTINCT oi.order_id) as order_count
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             WHERE DATE(o.created_at) BETWEEN ? AND ?
+               AND o.status != 'cancelled'
+             GROUP BY oi.product_code, oi.product_name, oi.variant_name
+             ORDER BY quantity_sold DESC, total_revenue DESC"
+        );
+        $itemsSoldStmt->execute([$dateFrom, $dateTo]);
+        $itemsSold = $itemsSoldStmt->fetchAll(PDO::FETCH_ASSOC);
+
         // Orders list
         $ordersStmt = $this->db->prepare(
-            "SELECT o.code as order_code, o.customer_name, o.customer_whatsapp,
+            "SELECT o.id, o.code as order_code, o.customer_name, o.customer_whatsapp,
                     o.total_amount, o.status, o.created_at,
                     (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) as items_count
              FROM orders o
@@ -693,9 +728,32 @@ class OrderRepository
         $ordersStmt->execute([$dateFrom, $dateTo]);
         $orders = $ordersStmt->fetchAll(PDO::FETCH_ASSOC);
 
+        // Attach purchased items to each order
+        $orderIds = array_column($orders, 'id');
+        $itemsByOrder = [];
+        if (!empty($orderIds)) {
+            $inPlaceholders = implode(',', array_fill(0, count($orderIds), '?'));
+            $itemStmt = $this->db->prepare(
+                "SELECT oi.id, oi.order_id, oi.product_id, oi.product_code, oi.product_name,
+                        oi.variant_name, oi.unit_price, oi.quantity, oi.subtotal
+                 FROM order_items oi
+                 WHERE oi.order_id IN ($inPlaceholders)
+                 ORDER BY oi.id ASC"
+            );
+            $itemStmt->execute($orderIds);
+            while ($item = $itemStmt->fetch(PDO::FETCH_ASSOC)) {
+                $itemsByOrder[$item['order_id']][] = $item;
+            }
+        }
+        foreach ($orders as &$order) {
+            $order['items'] = $itemsByOrder[$order['id']] ?? [];
+        }
+        unset($order);
+
         return [
             'summary'     => $summary,
             'by_category' => $byCategory,
+            'items_sold'  => $itemsSold,
             'orders'      => $orders,
         ];
     }

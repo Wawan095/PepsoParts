@@ -378,20 +378,23 @@ export default function ReportsPage() {
               )}
             </div>
 
-            {/* Orders in Period */}
+            {/* Orders in Period with Item Breakdown */}
             <div className="lg:col-span-2 bg-white border border-neutral-200 rounded-sm overflow-hidden">
-              <div className="p-4 border-b border-neutral-200">
+              <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
                 <h3 className="font-display text-sm font-bold uppercase tracking-wider text-ink">
-                  Daftar Pesanan dalam Periode
+                  Daftar Pesanan & Barang yang Dibeli
                 </h3>
+                <span className="text-xs text-muted-text">
+                  {toArray(salesData?.orders).length} Pesanan
+                </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead className="bg-neutral-50 border-b border-neutral-200 font-display uppercase tracking-wider text-neutral-600">
                     <tr>
-                      <th className="py-2.5 px-4 font-bold">Kode</th>
+                      <th className="py-2.5 px-4 font-bold">Kode / Tanggal</th>
                       <th className="py-2.5 px-4 font-bold">Pelanggan</th>
-                      <th className="py-2.5 px-4 font-bold text-center">Item</th>
+                      <th className="py-2.5 px-4 font-bold">Barang yang Dibeli</th>
                       <th className="py-2.5 px-4 font-bold text-right">Total</th>
                       <th className="py-2.5 px-4 font-bold text-center">Status</th>
                     </tr>
@@ -413,16 +416,42 @@ export default function ReportsPage() {
                       </tr>
                     ) : (
                       toArray(salesData.orders).map((o, idx) => (
-                        <tr key={idx} className="hover:bg-neutral-50">
-                          <td className="py-2.5 px-4 font-mono font-bold text-ink">{o.order_code}</td>
-                          <td className="py-2.5 px-4">
-                            <span className="font-semibold text-ink">{o.customer_name}</span>
+                        <tr key={idx} className="hover:bg-neutral-50 align-top">
+                          <td className="py-2.5 px-4 font-mono">
+                            <span className="font-bold text-ink block">{o.order_code}</span>
+                            <span className="text-[10px] text-muted-text">{formatDate(o.created_at)}</span>
                           </td>
-                          <td className="py-2.5 px-4 text-center font-mono">{o.items_count}</td>
-                          <td className="py-2.5 px-4 text-right font-mono font-bold text-ink">
+                          <td className="py-2.5 px-4">
+                            <span className="font-semibold text-ink block">{o.customer_name}</span>
+                            {o.customer_whatsapp && (
+                              <span className="text-[10px] text-muted-text font-mono">{o.customer_whatsapp}</span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 min-w-[220px]">
+                            {o.items && o.items.length > 0 ? (
+                              <ul className="space-y-1">
+                                {o.items.map((it, itIdx) => (
+                                  <li key={itIdx} className="text-[11px] leading-snug">
+                                    <span className="font-medium text-ink">
+                                      {it.product_name}
+                                      {it.variant_name ? ` (${it.variant_name})` : ''}
+                                    </span>
+                                    <span className="text-muted-text font-mono ml-1.5">
+                                      x{it.quantity} ({formatRupiah(it.unit_price)})
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <span className="text-muted-text text-[11px] italic">
+                                {o.items_count || 0} item
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-4 text-right font-mono font-bold text-ink whitespace-nowrap">
                             {formatRupiah(o.total_amount)}
                           </td>
-                          <td className="py-2.5 px-4 text-center">
+                          <td className="py-2.5 px-4 text-center whitespace-nowrap">
                             <OrderStatusBadge status={o.status} />
                           </td>
                         </tr>
@@ -431,6 +460,68 @@ export default function ReportsPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          </div>
+
+          {/* Rincian Barang Terjual (Summary per Part) */}
+          <div className="bg-white border border-neutral-200 rounded-sm overflow-hidden">
+            <div className="p-4 border-b border-neutral-200 flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-ink">
+                  Rincian Total Barang Terjual
+                </h3>
+                <p className="text-xs text-muted-text mt-0.5">
+                  Rekapitulasi kuantitas barang yang terjual dari transaksi yang aktif dalam periode terpilih
+                </p>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-neutral-50 border-b border-neutral-200 font-display uppercase tracking-wider text-neutral-600">
+                  <tr>
+                    <th className="py-2.5 px-4 font-bold">Kode Part</th>
+                    <th className="py-2.5 px-4 font-bold">Nama Produk Suku Cadang</th>
+                    <th className="py-2.5 px-4 font-bold">Varian</th>
+                    <th className="py-2.5 px-4 font-bold text-center">Jumlah Terjual</th>
+                    <th className="py-2.5 px-4 font-bold text-right">Total Omzet</th>
+                    <th className="py-2.5 px-4 font-bold text-center">Transaksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {salesLoading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <tr key={i}>
+                        <td colSpan={6} className="p-3">
+                          <Skeleton className="h-4 w-full" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : !salesData || toArray(salesData.items_sold).length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-muted-text">
+                        Belum ada data barang terjual pada rentang tanggal ini.
+                      </td>
+                    </tr>
+                  ) : (
+                    toArray(salesData.items_sold).map((it, idx) => (
+                      <tr key={idx} className="hover:bg-neutral-50">
+                        <td className="py-2.5 px-4 font-mono font-bold text-brand">{it.product_code || '-'}</td>
+                        <td className="py-2.5 px-4 font-semibold text-ink">{it.product_name}</td>
+                        <td className="py-2.5 px-4 text-muted-text">{it.variant_name || '-'}</td>
+                        <td className="py-2.5 px-4 text-center font-mono font-bold text-ink">
+                          {it.quantity_sold} unit
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono font-bold text-ink">
+                          {formatRupiah(it.total_revenue)}
+                        </td>
+                        <td className="py-2.5 px-4 text-center font-mono text-muted-text">
+                          {it.order_count}x pesanan
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

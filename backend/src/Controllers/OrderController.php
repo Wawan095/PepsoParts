@@ -167,9 +167,12 @@ class OrderController
             return;
         }
 
+        $sessionCustId = Session::get('customer_id');
+        $customerId = ($sessionCustId && is_numeric($sessionCustId)) ? (int)$sessionCustId : null;
+
         try {
             $result = $this->orders->createOrder([
-                'customer_id'        => (int)Session::get('customer_id'),
+                'customer_id'        => $customerId,
                 'customer_name'      => $name,
                 'customer_whatsapp'  => $wa,
                 'customer_address'   => $addr,

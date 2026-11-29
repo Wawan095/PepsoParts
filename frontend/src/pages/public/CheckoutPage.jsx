@@ -110,6 +110,7 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || validating) return;
 
     // Basic client validation
     const errors = {};
@@ -134,17 +135,28 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
+      // Consolidate any duplicate items by product & variant
+      const itemMap = new Map();
+      items.forEach((i) => {
+        const key = `${i.id}:${i.variant_id || 0}`;
+        if (itemMap.has(key)) {
+          itemMap.get(key).quantity += Number(i.quantity) || 1;
+        } else {
+          itemMap.set(key, {
+            product_id: i.id,
+            variant_id: i.variant_id || null,
+            quantity: Number(i.quantity) || 1,
+          });
+        }
+      });
+
       const payload = {
         customer_name: formData.customer_name.trim(),
         customer_whatsapp: formData.customer_whatsapp.trim(),
         customer_address: formData.customer_address.trim(),
         customer_note: formData.customer_note.trim(),
         website: formData.website, // Honeypot
-        items: items.map((i) => ({
-          product_id: i.id,
-          variant_id: i.variant_id || null,
-          quantity: i.quantity,
-        })),
+        items: Array.from(itemMap.values()),
       };
 
       const res = await createOrder(payload);
