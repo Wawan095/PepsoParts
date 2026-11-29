@@ -34,11 +34,16 @@ export default function ReportsPage() {
   const [stockMeta, setStockMeta] = useState({});
   const [stockLoading, setStockLoading] = useState(false);
 
-  // Sales State
-  const today = new Date().toISOString().slice(0, 10);
-  const firstDayOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-    .toISOString()
-    .slice(0, 10);
+  // Helper tanggal lokal (YYYY-MM-DD) tanpa pergeseran timezone UTC
+  const formatDateInput = (d) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const today = formatDateInput(new Date());
+  const firstDayOfMonth = formatDateInput(new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
   const [dateFrom, setDateFrom] = useState(firstDayOfMonth);
   const [dateTo, setDateTo] = useState(today);
@@ -50,10 +55,10 @@ export default function ReportsPage() {
     setStockLoading(true);
     try {
       const res = await adminGetStockReport('json');
-      const payload = res?.success ? res : res?.data?.success ? res.data : null;
+      const payload = res?.data?.data ? res.data.data : res?.data ? res.data : res;
       if (payload) {
-        setStockData(toArray(payload.data));
-        setStockMeta(payload.meta || payload.data?.meta || {});
+        setStockData(toArray(payload));
+        setStockMeta(res?.meta || res?.data?.meta || {});
       } else {
         console.warn('Respons laporan stok tidak dikenali:', res);
         setStockData([]);
@@ -70,11 +75,16 @@ export default function ReportsPage() {
     setSalesLoading(true);
     try {
       const res = await adminGetOrderReport({ date_from: dateFrom, date_to: dateTo });
-      if (res?.success) {
-        setSalesData(res.data);
-      } else if (res?.data && res.data.success) {
-        setSalesData(res.data.data);
+      let payload = null;
+      if (res?.data) {
+        payload = res.data.data || res.data;
+      } else if (res) {
+        payload = res;
       }
+      if (payload?.data && (payload.data.summary || payload.data.orders)) {
+        payload = payload.data;
+      }
+      setSalesData(payload);
     } catch (err) {
       console.error('Fetch sales report error:', err);
     } finally {
@@ -99,7 +109,7 @@ export default function ReportsPage() {
   };
 
   const setPresetRange = (type) => {
-    const end = new Date().toISOString().slice(0, 10);
+    const end = formatDateInput(new Date());
     setDateTo(end);
 
     if (type === 'this_month') {
@@ -107,11 +117,11 @@ export default function ReportsPage() {
     } else if (type === '7_days') {
       const d = new Date();
       d.setDate(d.getDate() - 7);
-      setDateFrom(d.toISOString().slice(0, 10));
+      setDateFrom(formatDateInput(d));
     } else if (type === '30_days') {
       const d = new Date();
       d.setDate(d.getDate() - 30);
-      setDateFrom(d.toISOString().slice(0, 10));
+      setDateFrom(formatDateInput(d));
     }
   };
 

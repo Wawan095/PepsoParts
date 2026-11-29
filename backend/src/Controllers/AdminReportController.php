@@ -35,13 +35,9 @@ class AdminReportController
             $data
         ));
 
-        $res->json([
-            'success' => true,
-            'data'    => $data,
-            'meta'    => [
-                'total_products'    => count($data),
-                'total_stock_value' => $totalValue,
-            ],
+        $res->json($data, 200, [
+            'total_products'    => count($data),
+            'total_stock_value' => $totalValue,
         ]);
     }
 
@@ -71,13 +67,9 @@ class AdminReportController
             return;
         }
 
-        $res->json([
-            'success' => true,
-            'data'    => $data,
-            'meta'    => [
-                'date_from' => $dateFrom,
-                'date_to'   => $dateTo,
-            ],
+        $res->json($data, 200, [
+            'date_from' => $dateFrom,
+            'date_to'   => $dateTo,
         ]);
     }
 
