@@ -37,8 +37,9 @@ export default function AdminLayout() {
     const fetchOrderCount = () => {
       adminGetOrderNotifications()
         .then((res) => {
-          if (res?.data?.count !== undefined) {
-            setOrderNotificationCount(Number(res.data.count) || 0);
+          if (res?.data !== undefined) {
+            const count = Number(res.data.new_orders !== undefined ? res.data.new_orders : (res.data.count || 0));
+            setOrderNotificationCount(count);
           }
           const receivedCount = Number(res?.data?.customer_received) || 0;
           if (lastCustomerReceivedCount.current !== null && receivedCount > lastCustomerReceivedCount.current) {

@@ -589,10 +589,20 @@ class OrderRepository
         $customerReceived = (int)$counts['customer_received'];
 
         return [
-            'count' => $newOrders + $customerReceived,
+            'count' => $newOrders,
             'new_orders' => $newOrders,
             'customer_received' => $customerReceived,
         ];
+    }
+
+    public function acknowledgeAllReceivedNotifications(): bool
+    {
+        $stmt = $this->db->prepare(
+            "UPDATE orders
+             SET admin_received_notified_at = NOW()
+             WHERE status = 'completed' AND admin_received_notified_at IS NULL"
+        );
+        return $stmt->execute();
     }
 
     private function restoreStock(int $orderId): void

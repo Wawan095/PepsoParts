@@ -26,6 +26,9 @@ class AdminOrderController
 
     public function index(Request $req, Response $res): void
     {
+        // Tandai seluruh notifikasi penerimaan pesanan selesai sebagai sudah ditinjau admin
+        $this->orders->acknowledgeAllReceivedNotifications();
+
         $params = [
             'status'    => $req->getQuery('status'),
             'q'         => $req->getQuery('q'),
