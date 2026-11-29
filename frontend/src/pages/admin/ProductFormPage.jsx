@@ -616,7 +616,7 @@ export default function ProductFormPage() {
               <h2 className="font-display font-bold uppercase text-base text-ink flex items-center gap-2">
                 5. Deskripsi Lengkap
                 <span className="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded-full font-mono uppercase font-semibold">
-                  AI Powered
+                  Gemini 1.5 Flash
                 </span>
               </h2>
             </div>
@@ -627,7 +627,7 @@ export default function ProductFormPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-brand hover:bg-brand-dark text-white text-xs font-bold uppercase tracking-wider rounded-sm shadow-sm transition-all disabled:opacity-50"
             >
               <Sparkles className={`w-3.5 h-3.5 ${generatingAiDesc ? 'animate-spin' : ''}`} />
-              {generatingAiDesc ? 'Menyusun Draf...' : '⚡ Buat Draf dengan AI'}
+              {generatingAiDesc ? 'Menyusun Draf (Gemini 1.5 Flash)...' : '⚡ Draf dengan Gemini 1.5 Flash'}
             </button>
           </div>
 

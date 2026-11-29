@@ -367,7 +367,7 @@ export default function FloatingChat() {
             </div>
             <div className="text-[10px] text-muted-text mt-1.5 text-center flex items-center justify-center gap-1">
               <Sparkles className="w-2.5 h-2.5 text-[#1B6B38]" />
-              <span>Ditenagai AI Google Gemini · Pexo AI</span>
+              <span>Ditenagai AI Google Gemini 1.5 Flash · Pexo AI</span>
             </div>
           </div>
         </div>

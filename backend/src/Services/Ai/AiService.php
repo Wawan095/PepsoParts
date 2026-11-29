@@ -16,10 +16,10 @@ class AiService
     public function __construct()
     {
         $this->db = Database::getConnection();
-        $providerType = strtolower((string)Config::get('AI_PROVIDER', 'mock'));
+        $providerType = strtolower((string)Config::get('AI_PROVIDER', 'gemini'));
         $apiKey = (string)(Config::get('GEMINI_API_KEY') ?: Config::get('AI_API_KEY', ''));
 
-        if ($providerType === 'gemini' && !empty($apiKey)) {
+        if ($providerType === 'gemini') {
             $this->provider = new GeminiProvider();
         } else {
             $this->provider = new MockProvider();

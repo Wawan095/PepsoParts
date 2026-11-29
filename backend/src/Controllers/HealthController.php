@@ -37,7 +37,8 @@ class HealthController
             ],
             'ai' => [
                 'enabled' => Config::getBool('AI_ENABLED', true),
-                'provider' => Config::get('AI_PROVIDER', 'mock'),
+                'provider' => Config::get('AI_PROVIDER', 'gemini'),
+                'model' => Config::get('AI_MODEL_TEXT', 'gemini-1.5-flash'),
             ],
         ]);
     }

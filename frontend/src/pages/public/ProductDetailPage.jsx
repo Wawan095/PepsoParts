@@ -417,7 +417,7 @@ export default function ProductDetailPage() {
                     <span>Cek Kecocokan: {selectedMotor.name}</span>
                   </div>
                   <span className="text-[10px] bg-white/80 border border-neutral-300 px-1.5 py-0.5 rounded font-mono font-bold uppercase text-brand flex items-center gap-1">
-                    <Sparkles className="w-2.5 h-2.5 text-brand" /> AI Verified
+                    <Sparkles className="w-2.5 h-2.5 text-brand" /> AI Verified (Gemini 1.5 Flash)
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed">{compatMessage}</p>
@@ -449,7 +449,7 @@ export default function ProductDetailPage() {
                 </span>
                 <span className="text-[10px] bg-brand/10 text-brand px-2 py-0.5 rounded font-mono font-bold uppercase tracking-wider flex items-center gap-1">
                   <Sparkles className="w-2.5 h-2.5 text-brand" />
-                  AI Compatibility
+                  AI Compatibility (Gemini 1.5 Flash)
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">

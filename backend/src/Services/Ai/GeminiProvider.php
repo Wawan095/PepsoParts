@@ -112,12 +112,157 @@ class GeminiProvider implements AiProviderInterface
 
     public function search(string $query, ?string $motorType = null): array
     {
-        return $this->fallback->search($query, $motorType);
+        if (empty($this->apiKey)) {
+            return $this->fallback->search($query, $motorType);
+        }
+
+        try {
+            $systemInstruction = "Anda adalah modul 'AI Semantic Search' bertenaga Google Gemini 1.5 Flash untuk katalog toko suku cadang original Kawasaki Ninja 2-Tak 'PEPSO PARTS'. " .
+                "Tugas Anda: Menganalisis kata kunci pencarian dari pengguna (termasuk bahasa gaul/slang komunitas 2-tak seperti 'seher', 'olsam', 'karbu', 'telo', 'ob', 'kips', varian Ninja R/RR/SS). " .
+                "Kembalikan JSON dengan format:\n" .
+                "{\n" .
+                '  "normalized_keyword": "istilah pencarian baku yang paling cocok untuk query database SQL LIKE", ' . "\n" .
+                '  "detected_motor": "ninja-r|ninja-rr|ninja-ss|null", ' . "\n" .
+                '  "explanation": "Penjelasan singkat cerdas 1-2 kalimat kepada pembeli mengenai hasil analisis AI untuk part tersebut"' . "\n" .
+                "}";
+
+            $prompt = "Query pencarian pengguna: \"{$query}\"" . ($motorType ? " (Target tipe motor: {$motorType})" : "");
+            $contents = [
+                ['role' => 'user', 'parts' => [['text' => $prompt]]]
+            ];
+
+            $response = $this->callGeminiApi($contents, $systemInstruction, jsonMode: true);
+            $parsed = json_decode(trim($response), true);
+
+            $keyword = !empty($parsed['normalized_keyword']) ? (string)$parsed['normalized_keyword'] : $query;
+            $effectiveMotor = !empty($parsed['detected_motor']) && $parsed['detected_motor'] !== 'null' ? (string)$parsed['detected_motor'] : $motorType;
+
+            $productRepo = new ProductRepository();
+            $results = $productRepo->search([
+                'q'          => $keyword,
+                'motor_type' => $effectiveMotor,
+                'per_page'   => 8,
+            ]);
+
+            $products = $results['data'] ?? [];
+            if (empty($products) && $keyword !== $query) {
+                // Retry with original query if normalized yielded 0 results
+                $results = $productRepo->search([
+                    'q'          => $query,
+                    'motor_type' => $effectiveMotor,
+                    'per_page'   => 8,
+                ]);
+                $products = $results['data'] ?? [];
+            }
+
+            return [
+                'intent'            => 'catalog_search',
+                'detected_category' => null,
+                'detected_motor'    => $effectiveMotor,
+                'products'          => array_map(function ($p) {
+                    return [
+                        'id'            => $p['id'],
+                        'code'          => $p['code'],
+                        'name'          => $p['name'],
+                        'slug'          => $p['slug'],
+                        'price'         => (float)$p['price'],
+                        'stock'         => (int)$p['stock'],
+                        'status'        => $p['status'],
+                        'condition'     => $p['condition_grade'] ?? 'good',
+                        'primary_image' => $p['primary_thumb_path'] ?? $p['primary_image_path'] ?? null,
+                    ];
+                }, $products),
+                'explanation'       => !empty($parsed['explanation'])
+                    ? $parsed['explanation']
+                    : (count($products) > 0
+                        ? "Ditemukan " . count($products) . " sparepart sesuai analisis AI Gemini 1.5 Flash untuk '{$query}'."
+                        : "Tidak ada produk yang persis cocok dengan kata kunci '{$query}'.")
+            ];
+        } catch (\Throwable $e) {
+            error_log("GeminiProvider::search error: " . $e->getMessage());
+            return $this->fallback->search($query, $motorType);
+        }
     }
 
     public function compatibility(int $productId, string $motorSlug): array
     {
-        return $this->fallback->compatibility($productId, $motorSlug);
+        if (empty($this->apiKey)) {
+            return $this->fallback->compatibility($productId, $motorSlug);
+        }
+
+        try {
+            $productRepo = new ProductRepository();
+            $product = $productRepo->findById($productId);
+            if (!$product) {
+                return $this->fallback->compatibility($productId, $motorSlug);
+            }
+
+            // Get standard database compatibility
+            $stmt = $this->db->prepare(
+                "SELECT mt.id, mt.name, mt.slug, pmt.is_primary
+                 FROM product_motor_types pmt
+                 JOIN motor_types mt ON mt.id = pmt.motor_type_id
+                 WHERE pmt.product_id = ?"
+            );
+            $stmt->execute([$productId]);
+            $compatibles = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            $matched = false;
+            $supportedMotorNames = [];
+            foreach ($compatibles as $c) {
+                $supportedMotorNames[] = $c['name'];
+                if ($c['slug'] === $motorSlug) {
+                    $matched = true;
+                }
+            }
+
+            $motorNameTarget = match ($motorSlug) {
+                'ninja-rr' => 'Kawasaki Ninja 150 RR',
+                'ninja-r'  => 'Kawasaki Ninja 150 R',
+                'ninja-ss' => 'Kawasaki Ninja 150 SS',
+                default    => strtoupper($motorSlug),
+            };
+
+            $systemInstruction = "Anda adalah konsultan mekanik ahli spesialis mesin 2-tak Kawasaki Ninja 150 (R, RR, SS) dari 'PEPSO PARTS' bertenaga Google Gemini 1.5 Flash. " .
+                "Tugas Anda: Memberikan verifikasi kecocokan teknis (Plug & Play / butuh modifikasi / tidak cocok) antara suku cadang dan tipe motor pengguna. " .
+                "Format output Anda HARUS berupa JSON valid:\n" .
+                "{\n" .
+                '  "compatible": true, ' . "\n" .
+                '  "explanation": "Penjelasan mekanik teknis yang meyakinkan, akurat, dan jelas tentang kecocokan part ini di motor target", ' . "\n" .
+                '  "notes": "Catatan mekanik penting saat pemasangan (contoh: PNP tanpa ubahan / perlu ganti kabel gas / perlu penyesuaian breket knalpot)"' . "\n" .
+                "}";
+
+            $prompt = "Data Produk:\n" .
+                "- Nama: {$product['name']} (Kode: {$product['code']})\n" .
+                "- Kategori: " . ($product['category_name'] ?? 'Sparepart') . "\n" .
+                "- Basis Data Motor Cocok: " . (empty($supportedMotorNames) ? 'Semua varian Ninja 150' : implode(', ', $supportedMotorNames)) . "\n" .
+                "- Catatan Kompatibilitas Bawaan: " . ($product['compat_notes'] ?: 'Tidak ada') . "\n\n" .
+                "Target Motor Pengguna: {$motorNameTarget} (Slug: {$motorSlug})\n" .
+                "Status Database Awal: " . ($matched ? "Tercatat Cocok" : "Tidak Tercatat Cocok") . "\n\n" .
+                "Berikan analisis teknis kecocokan pemasangan part ini pada {$motorNameTarget}.";
+
+            $contents = [
+                ['role' => 'user', 'parts' => [['text' => $prompt]]]
+            ];
+
+            $response = $this->callGeminiApi($contents, $systemInstruction, jsonMode: true);
+            $parsed = json_decode(trim($response), true);
+
+            if (!is_array($parsed) || !isset($parsed['explanation'])) {
+                return $this->fallback->compatibility($productId, $motorSlug);
+            }
+
+            return [
+                'compatible'   => (bool)($parsed['compatible'] ?? $matched),
+                'product_name' => $product['name'],
+                'motor_name'   => $motorNameTarget,
+                'explanation'  => $parsed['explanation'],
+                'notes'        => $parsed['notes'] ?? ($product['compat_notes'] ?: 'Pemasangan PNP.'),
+            ];
+        } catch (\Throwable $e) {
+            error_log("GeminiProvider::compatibility error: " . $e->getMessage());
+            return $this->fallback->compatibility($productId, $motorSlug);
+        }
     }
 
     public function describeProduct(array $imagePaths, ?string $notes = null, ?string $categoryName = null, ?string $productName = null): string
