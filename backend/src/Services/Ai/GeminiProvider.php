@@ -300,56 +300,81 @@ class GeminiProvider implements AiProviderInterface
 
     private function callGeminiApi(array $contents, ?string $systemInstruction = null, bool $jsonMode = false): string
     {
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$this->model}:generateContent?key={$this->apiKey}";
-
-        $payload = [
-            'contents' => $contents,
-            'generationConfig' => [
-                'temperature'     => 0.5,
-                'maxOutputTokens' => 1000,
-            ]
-        ];
-
-        if ($jsonMode) {
-            $payload['generationConfig']['responseMimeType'] = 'application/json';
-        }
-
-        if ($systemInstruction) {
-            $payload['systemInstruction'] = [
-                'parts' => [['text' => $systemInstruction]]
-            ];
-        }
-
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => json_encode($payload),
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-            CURLOPT_TIMEOUT        => 15,
+        // Daftar model Flash prioritas (mulai dari model yang dikonfigurasi, lalu fallback otomatis jika 404/503 dari Google)
+        $modelsToTry = array_unique([
+            $this->model,
+            'gemini-3.5-flash-lite',
+            'gemini-3.5-flash',
+            'gemini-flash-lite-latest',
+            'gemini-flash-latest',
+            'gemini-1.5-flash',
         ]);
 
-        $result   = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $curlErr  = curl_error($ch);
-        curl_close($ch);
+        $lastError = '';
 
-        if ($curlErr) {
-            throw new RuntimeException("cURL Gemini error: {$curlErr}");
+        foreach ($modelsToTry as $targetModel) {
+            $url = "https://generativelanguage.googleapis.com/v1beta/models/{$targetModel}:generateContent?key={$this->apiKey}";
+
+            $payload = [
+                'contents' => $contents,
+                'generationConfig' => [
+                    'temperature'     => 0.5,
+                    'maxOutputTokens' => 1000,
+                ]
+            ];
+
+            if ($jsonMode) {
+                $payload['generationConfig']['responseMimeType'] = 'application/json';
+            }
+
+            if ($systemInstruction) {
+                $payload['systemInstruction'] = [
+                    'parts' => [['text' => $systemInstruction]]
+                ];
+            }
+
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_POSTFIELDS     => json_encode($payload),
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+                CURLOPT_TIMEOUT        => 15,
+            ]);
+
+            $result   = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr  = curl_error($ch);
+            curl_close($ch);
+
+            if ($curlErr) {
+                $lastError = "cURL Gemini error: {$curlErr}";
+                continue;
+            }
+
+            // Jika model tidak ditemukan (404) atau overload (503), coba model Flash berikutnya
+            if ($httpCode === 404 || $httpCode === 503) {
+                $lastError = "Gemini API HTTP status {$httpCode} on {$targetModel}: {$result}";
+                continue;
+            }
+
+            if ($httpCode !== 200) {
+                throw new RuntimeException("Gemini API HTTP status {$httpCode}: {$result}");
+            }
+
+            $data = json_decode($result, true);
+            $candidateText = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
+
+            if (!$candidateText) {
+                throw new RuntimeException("Respon Gemini kosong atau tidak valid.");
+            }
+
+            // Simpan model aktif yang terbukti sukses
+            $this->model = $targetModel;
+            return $candidateText;
         }
 
-        if ($httpCode !== 200) {
-            throw new RuntimeException("Gemini API HTTP status {$httpCode}: {$result}");
-        }
-
-        $data = json_decode($result, true);
-        $candidateText = $data['candidates'][0]['content']['parts'][0]['text'] ?? '';
-
-        if (!$candidateText) {
-            throw new RuntimeException("Respon Gemini kosong atau tidak valid.");
-        }
-
-        return $candidateText;
+        throw new RuntimeException("Semua model Gemini Flash gagal merespons. Terakhir: {$lastError}");
     }
 
     private function getCatalogContext(): string
