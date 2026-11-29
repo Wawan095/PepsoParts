@@ -645,6 +645,53 @@ class OrderRepository
         return $stmt->execute([$note, $code]);
     }
 
+    // ─── Delete Order ────────────────────────────────────────────────────────
+
+    public function deleteOrder(int $id, bool $restoreStock = true): bool
+    {
+        $this->db->beginTransaction();
+        try {
+            $stmt = $this->db->prepare("SELECT id, status FROM orders WHERE id = ? FOR UPDATE");
+            $stmt->execute([$id]);
+            $order = $stmt->fetch(PDO::FETCH_ASSOC);
+
+            if (!$order) {
+                $this->db->rollBack();
+                return false;
+            }
+
+            // If order was active (not cancelled, not completed), restore product stock
+            if ($restoreStock && $order['status'] !== 'cancelled' && $order['status'] !== 'completed') {
+                $this->restoreStock($id);
+            }
+
+            // Remove order_items explicitly
+            $this->db->prepare("DELETE FROM order_items WHERE order_id = ?")->execute([$id]);
+
+            // Remove order
+            $this->db->prepare("DELETE FROM orders WHERE id = ?")->execute([$id]);
+
+            $this->db->commit();
+            return true;
+        } catch (\Throwable $e) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function deleteOrderByCode(string $code, bool $restoreStock = true): bool
+    {
+        $stmt = $this->db->prepare("SELECT id FROM orders WHERE code = ?");
+        $stmt->execute([$code]);
+        $id = $stmt->fetchColumn();
+        if (!$id) {
+            return false;
+        }
+        return $this->deleteOrder((int)$id, $restoreStock);
+    }
+
     // ─── Badge Count ─────────────────────────────────────────────────────────
 
     public function countNew(): int

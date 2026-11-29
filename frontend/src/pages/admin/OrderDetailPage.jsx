@@ -10,6 +10,8 @@ import {
   Clock,
   MapPin,
   AlertTriangle,
+  Trash2,
+  X,
 } from 'lucide-react';
 import {
   adminGetOrder,
@@ -17,6 +19,7 @@ import {
   adminPatchOrderShipping,
   adminPatchOrderNote,
   adminAcknowledgeReceivedNotification,
+  adminDeleteOrder,
 } from '../../api/endpoints';
 import { formatRupiah, formatDate } from '../../utils/format';
 import { OrderStatusBadge } from '../../components/ui/Badge';
@@ -38,6 +41,29 @@ export default function OrderDetailPage() {
   const [savingNote, setSavingNote] = useState(false);
   const [savingShipping, setSavingShipping] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDeleteOrder = async () => {
+    if (!order) return;
+    setDeleting(true);
+    try {
+      const identifier = order.id || order.order_code || id;
+      const res = await adminDeleteOrder(identifier);
+      if (res?.success) {
+        success(`Pesanan ${order.order_code} berhasil dihapus.`);
+        setDeleteModalOpen(false);
+        navigate('/admin/pesanan');
+      } else {
+        toastError(res?.message || 'Gagal menghapus pesanan.');
+      }
+    } catch (err) {
+      console.error('Delete order error:', err);
+      toastError(err.message || 'Terjadi kesalahan saat menghapus pesanan.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchOrder = async () => {
     setLoading(true);
@@ -232,6 +258,16 @@ export default function OrderDetailPage() {
             <MessageCircle className="w-4 h-4" />
             Chat WhatsApp
           </a>
+
+          <Button
+            variant="danger"
+            size="sm"
+            icon={Trash2}
+            onClick={() => setDeleteModalOpen(true)}
+            title="Hapus Pesanan Secara Permanen"
+          >
+            Hapus
+          </Button>
         </div>
       </div>
 
@@ -387,6 +423,85 @@ export default function OrderDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* ─── MODAL KONFIRMASI HAPUS PESANAN ─── */}
+      {deleteModalOpen && order && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white max-w-md w-full border border-neutral-300 p-6 shadow-2xl rounded-sm">
+            <div className="flex items-start justify-between pb-3 border-b border-neutral-200">
+              <div className="flex items-center gap-2 text-rose-600">
+                <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                <h3 className="font-display font-bold uppercase text-lg text-ink">
+                  Hapus Pesanan
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => !deleting && setDeleteModalOpen(false)}
+                className="text-neutral-400 hover:text-ink p-1 cursor-pointer"
+                disabled={deleting}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs leading-relaxed">
+              <p className="text-neutral-700">
+                Apakah Anda yakin ingin menghapus pesanan <strong>{order.order_code}</strong> secara permanen?
+              </p>
+
+              {/* Detail Ringkas Pesanan */}
+              <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-sm space-y-1.5 font-mono text-neutral-800">
+                <div className="flex justify-between">
+                  <span className="text-muted-text font-sans">Pelanggan:</span>
+                  <span className="font-sans font-semibold">{order.customer_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-text font-sans">Total Belanja:</span>
+                  <strong className="text-ink">{formatRupiah(order.total_amount)}</strong>
+                </div>
+                <div className="flex justify-between items-center pt-1 border-t border-neutral-200">
+                  <span className="text-muted-text font-sans">Status:</span>
+                  <OrderStatusBadge status={order.status} />
+                </div>
+              </div>
+
+              {/* Alert Keamanan & Stok */}
+              <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-sm space-y-1 text-[11px]">
+                <strong className="font-bold block">Peringatan Penghapusan:</strong>
+                <p>
+                  Tindakan ini tidak dapat dibatalkan. Riwayat transaksi dan rincian item pesanan ini akan dihapus dari sistem.
+                </p>
+                {order.status !== 'cancelled' && order.status !== 'completed' && (
+                  <p className="text-amber-800 font-medium">
+                    * Karena pesanan ini masih aktif (belum selesai/batal), stok barang akan <strong>otomatis dikembalikan</strong> ke katalog produk.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2 pt-3 border-t border-neutral-200">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setDeleteModalOpen(false)}
+                disabled={deleting}
+              >
+                Batal
+              </Button>
+              <button
+                type="button"
+                onClick={handleDeleteOrder}
+                disabled={deleting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:bg-rose-400 text-white font-display font-bold uppercase tracking-wider text-xs rounded-sm transition-colors shadow-xs cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{deleting ? 'Menghapus...' : 'Ya, Hapus Pesanan'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

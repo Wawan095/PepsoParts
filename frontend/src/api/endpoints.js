@@ -80,6 +80,7 @@ export const adminPatchOrderStatus = (id, status) => api.patch(`/admin/orders/${
 export const adminPatchOrderShipping = (id, data) => api.patch(`/admin/orders/${id}/shipping`, data);
 export const adminAcknowledgeReceivedNotification = (id) => api.patch(`/admin/orders/${id}/received-notification`);
 export const adminPatchOrderNote   = (id, note) => api.patch(`/admin/orders/${id}/note`, { note });
+export const adminDeleteOrder      = (id) => api.delete(`/admin/orders/${id}`);
 
 export const adminGetCategories     = () => api.get('/admin/categories');
 export const adminCreateCategory    = (data) => api.post('/admin/categories', data);

@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Eye, Filter, Calendar, RefreshCw } from 'lucide-react';
-import { adminGetOrders } from '../../api/endpoints';
+import { Search, Eye, Filter, Calendar, RefreshCw, Trash2, AlertTriangle, X } from 'lucide-react';
+import { adminGetOrders, adminDeleteOrder } from '../../api/endpoints';
 import { formatRupiah, formatDate } from '../../utils/format';
 import { OrderStatusBadge } from '../../components/ui/Badge';
+import { useToast } from '../../context/ToastContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import Skeleton from '../../components/ui/Skeleton';
@@ -20,9 +21,15 @@ const toArray = (v) => {
 };
 
 export default function OrdersPage() {
+  const { success, error: toastError } = useToast();
   const [orders, setOrders] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+
+  // Modal Hapus Pesanan
+  const [orderToDelete, setOrderToDelete] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Filters
   const [status, setStatus] = useState('');
@@ -31,6 +38,38 @@ export default function OrdersPage() {
   const [dateTo, setDateTo] = useState('');
   const [page, setPage] = useState(1);
   const limit = 15;
+
+  const openDeleteModal = (order) => {
+    setOrderToDelete(order);
+    setDeleteModalOpen(true);
+  };
+
+  const closeDeleteModal = () => {
+    if (deleting) return;
+    setOrderToDelete(null);
+    setDeleteModalOpen(false);
+  };
+
+  const handleDeleteOrder = async () => {
+    if (!orderToDelete) return;
+    setDeleting(true);
+    try {
+      const identifier = orderToDelete.id || orderToDelete.order_code;
+      const res = await adminDeleteOrder(identifier);
+      if (res?.success) {
+        success(`Pesanan ${orderToDelete.order_code} berhasil dihapus.`);
+        closeDeleteModal();
+        fetchOrders();
+      } else {
+        toastError(res?.message || 'Gagal menghapus pesanan.');
+      }
+    } catch (err) {
+      console.error('Delete order error:', err);
+      toastError(err.message || 'Terjadi kesalahan saat menghapus pesanan.');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -223,12 +262,23 @@ export default function OrdersPage() {
                     <td className="py-3 px-4 text-center">
                       <OrderStatusBadge status={order.status} />
                     </td>
-                    <td className="py-3 px-4 text-center">
-                      <Link to={`/admin/pesanan/${encodeURIComponent(order.order_code)}`}>
-                        <Button variant="outline" size="xs" icon={Eye}>
-                          Detail
+                    <td className="py-3 px-4 text-center whitespace-nowrap">
+                      <div className="flex items-center justify-center gap-1.5">
+                        <Link to={`/admin/pesanan/${encodeURIComponent(order.order_code)}`}>
+                          <Button variant="outline" size="xs" icon={Eye}>
+                            Detail
+                          </Button>
+                        </Link>
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          icon={Trash2}
+                          onClick={() => openDeleteModal(order)}
+                          title="Hapus Pesanan"
+                        >
+                          Hapus
                         </Button>
-                      </Link>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -265,6 +315,89 @@ export default function OrdersPage() {
           </div>
         </div>
       </div>
+
+      {/* ─── MODAL KONFIRMASI HAPUS PESANAN ─── */}
+      {deleteModalOpen && orderToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white max-w-md w-full border border-neutral-300 p-6 shadow-2xl rounded-sm">
+            <div className="flex items-start justify-between pb-3 border-b border-neutral-200">
+              <div className="flex items-center gap-2 text-rose-600">
+                <AlertTriangle className="w-5 h-5 flex-shrink-0" />
+                <h3 className="font-display font-bold uppercase text-lg text-ink">
+                  Hapus Pesanan
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={closeDeleteModal}
+                className="text-neutral-400 hover:text-ink p-1 cursor-pointer"
+                disabled={deleting}
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs leading-relaxed">
+              <p className="text-neutral-700">
+                Apakah Anda yakin ingin menghapus pesanan ini secara permanen?
+              </p>
+
+              {/* Detail Ringkas Pesanan */}
+              <div className="p-3 bg-neutral-50 border border-neutral-200 rounded-sm space-y-1.5 font-mono text-neutral-800">
+                <div className="flex justify-between">
+                  <span className="text-muted-text font-sans">Kode Pesanan:</span>
+                  <strong className="text-brand">{orderToDelete.order_code}</strong>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-text font-sans">Pelanggan:</span>
+                  <span className="font-sans font-semibold">{orderToDelete.customer_name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-text font-sans">Total Belanja:</span>
+                  <strong className="text-ink">{formatRupiah(orderToDelete.total_amount)}</strong>
+                </div>
+                <div className="flex justify-between items-center pt-1 border-t border-neutral-200">
+                  <span className="text-muted-text font-sans">Status Saat Ini:</span>
+                  <OrderStatusBadge status={orderToDelete.status} />
+                </div>
+              </div>
+
+              {/* Alert Keamanan & Stok */}
+              <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-sm space-y-1 text-[11px]">
+                <strong className="font-bold block">Peringatan Penghapusan:</strong>
+                <p>
+                  Tindakan ini tidak dapat dibatalkan. Riwayat transaksi dan rincian item pesanan ini akan dihapus dari sistem.
+                </p>
+                {orderToDelete.status !== 'cancelled' && orderToDelete.status !== 'completed' && (
+                  <p className="text-amber-800 font-medium">
+                    * Karena pesanan ini masih aktif (belum selesai/batal), stok barang akan <strong>otomatis dikembalikan</strong> ke katalog produk.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex items-center justify-end gap-2 pt-3 border-t border-neutral-200">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={closeDeleteModal}
+                disabled={deleting}
+              >
+                Batal
+              </Button>
+              <button
+                type="button"
+                onClick={handleDeleteOrder}
+                disabled={deleting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 disabled:bg-rose-400 text-white font-display font-bold uppercase tracking-wider text-xs rounded-sm transition-colors shadow-xs cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{deleting ? 'Menghapus...' : 'Ya, Hapus Pesanan'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

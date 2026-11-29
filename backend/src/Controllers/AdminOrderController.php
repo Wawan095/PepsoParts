@@ -196,5 +196,27 @@ class AdminOrderController
 
         $res->json(['success' => true, 'message' => 'Pemberitahuan pesanan diterima telah ditinjau.']);
     }
+
+    // ─── DELETE /api/admin/orders/{id} ────────────────────────────────────────
+
+    public function delete(Request $req, Response $res, array $params): void
+    {
+        $identifier = $this->orderIdentifier($params);
+        if ($identifier === '') {
+            $res->json(['success' => false, 'message' => 'ID atau kode pesanan tidak valid.'], 400);
+            return;
+        }
+
+        $ok = ctype_digit($identifier)
+            ? $this->orders->deleteOrder((int)$identifier)
+            : $this->orders->deleteOrderByCode($identifier);
+
+        if (!$ok) {
+            $res->json(['success' => false, 'message' => 'Pesanan tidak ditemukan atau gagal dihapus.'], 404);
+            return;
+        }
+
+        $res->json(['success' => true, 'message' => 'Pesanan berhasil dihapus secara permanen.']);
+    }
 }
 

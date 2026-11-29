@@ -102,6 +102,7 @@ $router->patch('/api/admin/orders/{id}/status', [AdminOrderController::class, 'u
 $router->patch('/api/admin/orders/{id}/shipping', [AdminOrderController::class, 'updateShipping'], [AuthMiddleware::class, CsrfMiddleware::class]);
 $router->patch('/api/admin/orders/{id}/received-notification', [AdminOrderController::class, 'acknowledgeReceivedNotification'], [AuthMiddleware::class, CsrfMiddleware::class]);
 $router->patch('/api/admin/orders/{id}/note', [AdminOrderController::class, 'updateNote'], [AuthMiddleware::class, CsrfMiddleware::class]);
+$router->delete('/api/admin/orders/{id}', [AdminOrderController::class, 'delete'], [AuthMiddleware::class, CsrfMiddleware::class]);
 
 $router->get('/api/admin/reports/stock', [AdminReportController::class, 'stockReport'], [AuthMiddleware::class]);
 $router->get('/api/admin/reports/orders', [AdminReportController::class, 'salesReport'], [AuthMiddleware::class]);
