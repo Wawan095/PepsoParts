@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Phone, MapPin, Clock, MessageCircle } from 'lucide-react';
-import { getPublicSettings } from '../../api/endpoints';
+import { getPublicSettings, getCachedPublicSettings } from '../../api/endpoints';
 import { buildWhatsAppUrl } from '../../utils/format';
 import Button from '../../components/ui/Button';
 import AnimatedHeading from '../../components/ui/AnimatedHeading';
 
 export default function ContactPage() {
-  const [settings, setSettings] = useState({});
+  const [settings, setSettings] = useState(() => getCachedPublicSettings() || {});
 
   useEffect(() => {
     getPublicSettings()

@@ -144,7 +144,7 @@ export default function ProductFormPage() {
 
   const handleGenerateCode = async () => {
     if (!formData.category_id) {
-      alert('Pilih kategori terlebih dahulu');
+      toastError('Pilih kategori terlebih dahulu.');
       return;
     }
     try {

@@ -7,6 +7,8 @@ namespace Pepso\Controllers;
 use Pepso\Core\Request;
 use Pepso\Core\Response;
 use Pepso\Repositories\OrderRepository;
+use Pepso\Repositories\PaymentRepository;
+use Pepso\Services\MidtransService;
 
 class AdminOrderController
 {
@@ -91,6 +93,15 @@ class AdminOrderController
         }
 
         try {
+            if ($status === 'cancelled') {
+                $existingOrder = ctype_digit($identifier)
+                    ? $this->orders->findById((int)$identifier)
+                    : $this->orders->findAdminByCode($identifier);
+                if ($existingOrder) {
+                    (new PaymentRepository())->cancelPendingForOrder((int)$existingOrder['id'], new MidtransService());
+                }
+            }
+
             $ok = ctype_digit($identifier)
                 ? $this->orders->updateStatus((int)$identifier, $status)
                 : $this->orders->updateStatusByCode($identifier, $status);

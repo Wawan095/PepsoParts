@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Lock, Store, Phone, MapPin, Clock, Facebook, ShoppingBag } from 'lucide-react';
+import { Save, Lock, Store, Phone, MapPin, Clock, Facebook, ShoppingBag, Truck, Plus, Trash2 } from 'lucide-react';
 import {
   adminGetSettings,
   adminUpdateSettings,
@@ -19,6 +19,7 @@ export default function SettingsPage() {
     opening_hours: '',
     facebook_url: '',
     shopee_url: '',
+    shipping_options: [],
   });
 
   const [passwordData, setPasswordData] = useState({
@@ -165,6 +166,111 @@ export default function SettingsPage() {
             value={settings.shopee_url}
             onChange={(e) => setSettings({ ...settings, shopee_url: e.target.value })}
           />
+        </div>
+
+        {/* Tarif & Layanan Ongkos Kirim */}
+        <div className="pt-4 border-t border-neutral-100 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Truck className="w-4 h-4 text-brand" />
+              <h3 className="font-display font-bold uppercase text-sm text-ink">
+                Tarif & Layanan Ongkos Kirim
+              </h3>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              icon={Plus}
+              onClick={() =>
+                setSettings((prev) => ({
+                  ...prev,
+                  shipping_options: [
+                    ...(Array.isArray(prev.shipping_options) ? prev.shipping_options : []),
+                    { code: `ship_${Date.now()}`, name: '', estimate: '2-3 hari kerja', cost: 20000, active: true },
+                  ],
+                }))
+              }
+            >
+              Tambah Layanan
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-text">
+            Pilihan ongkos kirim ini tampil di halaman checkout pelanggan dan otomatis masuk ke total pembayaran Midtrans.
+          </p>
+
+          <div className="space-y-2.5">
+            {(Array.isArray(settings.shipping_options) ? settings.shipping_options : []).map((opt, idx) => (
+              <div key={opt.code || idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-3 bg-neutral-50 border border-neutral-200 rounded-sm">
+                <div className="sm:col-span-5">
+                  <input
+                    type="text"
+                    placeholder="Nama layanan / zona"
+                    value={opt.name || ''}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_options];
+                      next[idx] = { ...next[idx], name: e.target.value };
+                      setSettings({ ...settings, shipping_options: next });
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs border border-neutral-300 rounded-sm bg-white"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <input
+                    type="text"
+                    placeholder="Estimasi (1-2 hari)"
+                    value={opt.estimate || ''}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_options];
+                      next[idx] = { ...next[idx], estimate: e.target.value };
+                      setSettings({ ...settings, shipping_options: next });
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs border border-neutral-300 rounded-sm bg-white"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Biaya (Rp)"
+                    value={opt.cost ?? 0}
+                    onChange={(e) => {
+                      const next = [...settings.shipping_options];
+                      next[idx] = { ...next[idx], cost: Math.max(0, Number(e.target.value) || 0) };
+                      setSettings({ ...settings, shipping_options: next });
+                    }}
+                    className="w-full px-2.5 py-1.5 text-xs font-mono border border-neutral-300 rounded-sm bg-white"
+                  />
+                </div>
+                <div className="sm:col-span-2 flex items-center justify-end gap-2">
+                  <label className="inline-flex items-center gap-1 text-[11px] font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={opt.active !== false}
+                      onChange={(e) => {
+                        const next = [...settings.shipping_options];
+                        next[idx] = { ...next[idx], active: e.target.checked };
+                        setSettings({ ...settings, shipping_options: next });
+                      }}
+                      className="accent-brand"
+                    />
+                    Aktif
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = settings.shipping_options.filter((_, i) => i !== idx);
+                      setSettings({ ...settings, shipping_options: next });
+                    }}
+                    className="p-1 text-red-500 hover:text-red-700"
+                    title="Hapus layanan"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="pt-3 border-t border-neutral-100 flex justify-end">

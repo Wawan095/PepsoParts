@@ -19,6 +19,7 @@ use Pepso\Controllers\MasterDataController;
 use Pepso\Controllers\ProductController;
 use Pepso\Controllers\SettingsController;
 use Pepso\Controllers\OrderController;
+use Pepso\Controllers\PaymentController;
 use Pepso\Controllers\AiController;
 
 use Pepso\Controllers\AdminAuthController;
@@ -62,8 +63,17 @@ $router->post('/api/cart/validate', [OrderController::class, 'validateCart']);
 $router->post('/api/orders', [OrderController::class, 'createOrder'], [CustomerAuthMiddleware::class, CsrfMiddleware::class]);
 $router->get('/api/orders/{code}', [OrderController::class, 'trackOrder']);
 
+// Pembayaran Midtrans
+$router->get('/api/payments/config', [PaymentController::class, 'config']);
+$router->post('/api/orders/{code}/pay', [PaymentController::class, 'pay'], [CustomerAuthMiddleware::class, CsrfMiddleware::class]);
+$router->post('/api/orders/{code}/cancel', [PaymentController::class, 'cancel'], [CustomerAuthMiddleware::class, CsrfMiddleware::class]);
+$router->get('/api/orders/{code}/payment', [PaymentController::class, 'status']);
+// Webhook Midtrans publik (tanpa CSRF/sesi; autentikasi lewat signature SHA512)
+$router->post('/api/payments/midtrans/notification', [PaymentController::class, 'notification']);
+
 // Autentikasi dan dashboard pelanggan
 $router->post('/api/auth/login', [AuthController::class, 'login']);
+$router->post('/api/customer/register/request-otp', [CustomerAuthController::class, 'requestRegisterOtp']);
 $router->post('/api/customer/register', [CustomerAuthController::class, 'register']);
 $router->post('/api/customer/login', [CustomerAuthController::class, 'login']);
 $router->get('/api/customer/me', [CustomerAuthController::class, 'me']);

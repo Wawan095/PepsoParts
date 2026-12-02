@@ -31,7 +31,7 @@ export default function FloatingChat() {
         'Blok Seher Ninja RR 1855',
         'Cara rawat Super KIPS',
         'Rekomendasi oli samping',
-        'Lokasi bengkel di Sentul',
+        'Lokasi toko di Bekasi',
       ],
       fallback_to_whatsapp: false,
     },

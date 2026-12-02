@@ -166,12 +166,17 @@ class OrderRepository
                 ];
             }
 
+            $subtotalAmount = $totalAmount;
+            $shippingMethod = isset($data['shipping_method']) ? mb_substr(trim((string)$data['shipping_method']), 0, 100) : null;
+            $shippingCost   = max(0.0, (float)($data['shipping_cost'] ?? 0));
+            $totalAmount    = $subtotalAmount + $shippingCost;
+
             // Insert order
             $stmt = $this->db->prepare(
                 "INSERT INTO orders
                     (code, public_token, customer_id, customer_name, customer_whatsapp,
-                     customer_address, customer_note, total_amount, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new')"
+                     customer_address, customer_note, subtotal_amount, shipping_method, shipping_cost, total_amount, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')"
             );
             $stmt->execute([
                 $orderCode,
@@ -181,6 +186,9 @@ class OrderRepository
                 $data['customer_whatsapp'],
                 $data['customer_address'],
                 $data['customer_note'] ?? '',
+                $subtotalAmount,
+                $shippingMethod,
+                $shippingCost,
                 $totalAmount,
             ]);
             $orderId = (int)$this->db->lastInsertId();
@@ -209,11 +217,14 @@ class OrderRepository
             $this->db->commit();
 
             return [
-                'id'           => $orderId,
-                'order_code'   => $orderCode,
-                'code'         => $orderCode,
-                'public_token' => $publicToken,
-                'total_amount' => $totalAmount,
+                'id'              => $orderId,
+                'order_code'      => $orderCode,
+                'code'            => $orderCode,
+                'public_token'    => $publicToken,
+                'subtotal_amount' => $subtotalAmount,
+                'shipping_method' => $shippingMethod,
+                'shipping_cost'   => $shippingCost,
+                'total_amount'    => $totalAmount,
             ];
         } catch (\Throwable $e) {
             if ($this->db->inTransaction()) {
@@ -356,7 +367,9 @@ class OrderRepository
         // Data
         $dataStmt = $this->db->prepare(
             "SELECT o.id, o.code, o.code as order_code, o.customer_name, o.customer_whatsapp,
-                    o.total_amount, o.status, o.created_at, o.admin_note,
+                    o.total_amount, o.status, o.payment_status, o.paid_at, o.created_at, o.admin_note,
+                    (SELECT p.transaction_id FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) as midtrans_transaction_id,
+                    (SELECT p.midtrans_order_id FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) as midtrans_order_id,
                     (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) as items_count
              FROM orders o
              WHERE {$whereStr}
@@ -415,8 +428,8 @@ class OrderRepository
                 );
             }
 
-            // Restore stock if cancelling a confirmed order
-            if ($newStatus === 'cancelled' && $currentStatus === 'confirmed') {
+            // Restore stock if cancelling a new or confirmed order (idempotent via FOR UPDATE)
+            if ($newStatus === 'cancelled' && in_array($currentStatus, ['new', 'confirmed'], true)) {
                 $idCount = $this->db->prepare("SELECT COUNT(*) FROM orders WHERE id = ?");
                 $idCount->execute([(int)$order['id']]);
                 if ((int)$idCount->fetchColumn() > 1) {
@@ -603,6 +616,11 @@ class OrderRepository
              WHERE status = 'completed' AND admin_received_notified_at IS NULL"
         );
         return $stmt->execute();
+    }
+
+    public function restoreStockForOrder(int $orderId): void
+    {
+        $this->restoreStock($orderId);
     }
 
     private function restoreStock(int $orderId): void
@@ -825,6 +843,21 @@ class OrderRepository
             $row['items'] = [];
         }
         unset($row['items_json']);
+
+        if (!empty($row['id'])) {
+            $pStmt = $this->db->prepare(
+                "SELECT id, midtrans_order_id, attempt, payment_type, payment_channel, va_number,
+                        qris_info, gross_amount, status, transaction_id, fraud_status,
+                        paid_at, expires_at, created_at
+                 FROM payments
+                 WHERE order_id = ?
+                 ORDER BY id DESC
+                 LIMIT 1"
+            );
+            $pStmt->execute([(int)$row['id']]);
+            $row['latest_payment'] = $pStmt->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+
         return $row;
     }
 }

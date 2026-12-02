@@ -19,7 +19,9 @@ class AdminSettingsController
 
     public function getSettings(Request $request): void
     {
-        Response::json($this->repo->getAll());
+        $all = $this->repo->getAll();
+        $all['shipping_options'] = $this->repo->getShippingOptions(false);
+        Response::json($all);
     }
 
     public function updateSettings(Request $request): void
@@ -37,8 +39,33 @@ class AdminSettingsController
             }
         }
 
+        if (isset($body['shipping_options']) && is_array($body['shipping_options'])) {
+            $cleanOptions = [];
+            foreach ($body['shipping_options'] as $idx => $opt) {
+                if (!is_array($opt)) continue;
+                $name = trim((string)($opt['name'] ?? ''));
+                if ($name === '') continue;
+                $code = trim((string)($opt['code'] ?? ''));
+                if ($code === '') {
+                    $code = 'ship_' . ($idx + 1) . '_' . substr(md5($name), 0, 6);
+                }
+                $cleanOptions[] = [
+                    'code'     => preg_replace('/[^a-zA-Z0-9_-]/', '_', $code),
+                    'name'     => mb_substr($name, 0, 100),
+                    'estimate' => mb_substr(trim((string)($opt['estimate'] ?? '')), 0, 60),
+                    'cost'     => max(0, (int)round((float)($opt['cost'] ?? 0))),
+                    'active'   => !empty($opt['active']),
+                ];
+            }
+            if (!empty($cleanOptions)) {
+                $updates['shipping_options'] = json_encode($cleanOptions, JSON_UNESCAPED_UNICODE);
+            }
+        }
+
         $this->repo->setMany($updates);
-        Response::json($this->repo->getAll());
+        $all = $this->repo->getAll();
+        $all['shipping_options'] = $this->repo->getShippingOptions(false);
+        Response::json($all);
     }
 }
 

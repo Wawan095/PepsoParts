@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Menu, X, Shield, Bike, UserRound } from 'lucide-react';
 import Logo from '../components/ui/Logo';
+import { getPublicSettings } from '../api/endpoints';
 import { useCart } from '../context/CartContext';
 import { useMotor } from '../context/MotorContext';
 import Button from '../components/ui/Button';
 import FloatingChat from '../components/chat/FloatingChat';
+import PageTransition from '../components/ui/PageTransition';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useAuth } from '../context/AuthContext';
 import { useSmoothScroll } from '../context/SmoothScrollContext';
@@ -21,6 +23,10 @@ export default function PublicLayout() {
   const navigate = useNavigate();
   const { scrollTo } = useSmoothScroll();
 
+  useEffect(() => {
+    getPublicSettings().catch(() => {});
+  }, []);
+
   const handleQuickScroll = (e, targetId, fallbackPath = null) => {
     e.preventDefault();
     const element = document.querySelector(targetId);
@@ -35,7 +41,8 @@ export default function PublicLayout() {
   };
 
   const navLinks = [
-    { label: 'Katalog', path: '/' },
+    { label: 'Home', path: '/' },
+    { label: 'Katalog', path: '/katalog' },
     { label: 'Tentang', path: '/tentang' },
     { label: 'Kontak', path: '/kontak' },
   ];
@@ -204,7 +211,19 @@ export default function PublicLayout() {
 
       {/* Main Page Content */}
       <main className="flex-1">
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex items-center justify-center">
+              <div className="text-xs font-display font-bold text-muted-text uppercase tracking-widest animate-pulse">
+                Memuat...
+              </div>
+            </div>
+          }
+        >
+          <PageTransition routeKey={location.pathname}>
+            <Outlet />
+          </PageTransition>
+        </Suspense>
       </main>
 
       {/* Footer */}
@@ -224,19 +243,10 @@ export default function PublicLayout() {
                 <li>
                   <a
                     href="#katalog"
-                    onClick={(e) => handleQuickScroll(e, '#katalog', '/')}
+                    onClick={(e) => handleQuickScroll(e, '#katalog', '/katalog')}
                     className="hover:text-brand transition-colors cursor-pointer"
                   >
                     Katalog Sparepart
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="#ai-konsultan"
-                    onClick={(e) => handleQuickScroll(e, '#ai-konsultan', '/')}
-                    className="hover:text-brand transition-colors cursor-pointer"
-                  >
-                    Konsultasi AI (Pexo)
                   </a>
                 </li>
                 <li>

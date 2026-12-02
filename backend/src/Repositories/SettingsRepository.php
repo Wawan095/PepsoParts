@@ -52,6 +52,76 @@ class SettingsRepository
         }
     }
 
+    public function getDefaultShippingOptions(): array
+    {
+        return [
+            [
+                'code'     => 'reg_jabodetabek',
+                'name'     => 'Reguler (Jabodetabek)',
+                'estimate' => '1-2 hari kerja',
+                'cost'     => 15000,
+                'active'   => true,
+            ],
+            [
+                'code'     => 'reg_jawa',
+                'name'     => 'Reguler (Pulau Jawa)',
+                'estimate' => '2-4 hari kerja',
+                'cost'     => 25000,
+                'active'   => true,
+            ],
+            [
+                'code'     => 'reg_luar_jawa',
+                'name'     => 'Reguler (Luar Pulau Jawa)',
+                'estimate' => '4-7 hari kerja',
+                'cost'     => 45000,
+                'active'   => true,
+            ],
+            [
+                'code'     => 'kargo_part_besar',
+                'name'     => 'Kargo Part Berat/Besar (Velg, Blok, Knalpot)',
+                'estimate' => '3-6 hari kerja',
+                'cost'     => 60000,
+                'active'   => true,
+            ],
+            [
+                'code'     => 'pickup_toko',
+                'name'     => 'Ambil Langsung di Toko / Bengkel',
+                'estimate' => 'Sesuai janji',
+                'cost'     => 0,
+                'active'   => true,
+            ],
+        ];
+    }
+
+    public function getShippingOptions(bool $onlyActive = false): array
+    {
+        $raw = $this->get('shipping_options');
+        $options = $raw ? json_decode($raw, true) : null;
+        if (!is_array($options) || count($options) === 0) {
+            $options = $this->getDefaultShippingOptions();
+        }
+
+        $normalized = [];
+        foreach ($options as $opt) {
+            if (!is_array($opt) || empty($opt['code']) || empty($opt['name'])) {
+                continue;
+            }
+            $isActive = array_key_exists('active', $opt) ? (bool)$opt['active'] : true;
+            if ($onlyActive && !$isActive) {
+                continue;
+            }
+            $normalized[] = [
+                'code'     => (string)$opt['code'],
+                'name'     => (string)$opt['name'],
+                'estimate' => (string)($opt['estimate'] ?? ''),
+                'cost'     => max(0, (int)round((float)($opt['cost'] ?? 0))),
+                'active'   => $isActive,
+            ];
+        }
+
+        return $normalized;
+    }
+
     public function getPublic(): array
     {
         $all = $this->getAll();
@@ -60,7 +130,9 @@ class SettingsRepository
             'store_name', 'whatsapp_number', 'about_text',
             'address', 'opening_hours', 'facebook_url', 'shopee_url',
         ];
-        return array_filter($all, fn($key) => in_array($key, $publicKeys, true), ARRAY_FILTER_USE_KEY);
+        $result = array_filter($all, fn($key) => in_array($key, $publicKeys, true), ARRAY_FILTER_USE_KEY);
+        $result['shipping_options'] = $this->getShippingOptions(true);
+        return $result;
     }
 }
 

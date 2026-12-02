@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, ShoppingBag, Truck } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
-import { createOrder, validateCart } from '../../api/endpoints';
+import { createOrder, validateCart, getPaymentConfig, payOrder, getPublicSettings } from '../../api/endpoints';
+import { loadSnapScript } from '../../utils/midtrans';
 import { formatRupiah } from '../../utils/format';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -28,6 +29,28 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [validating, setValidating] = useState(false);
   const [stockIssues, setStockIssues] = useState([]);
+  const [paymentConfig, setPaymentConfig] = useState(null);
+  const [shippingOptions, setShippingOptions] = useState([]);
+  const [selectedShippingCode, setSelectedShippingCode] = useState('');
+
+  useEffect(() => {
+    getPaymentConfig()
+      .then((res) => setPaymentConfig(res?.data?.data || res?.data || null))
+      .catch(() => {});
+    getPublicSettings()
+      .then((res) => {
+        const opts = res?.data?.shipping_options || res?.data?.data?.shipping_options || [];
+        if (Array.isArray(opts) && opts.length > 0) {
+          setShippingOptions(opts);
+          setSelectedShippingCode((prev) => prev || opts[0].code);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const selectedShipping = shippingOptions.find((o) => o.code === selectedShippingCode) || null;
+  const shippingCost = selectedShipping ? Number(selectedShipping.cost || 0) : 0;
+  const grandTotal = totalPrice + shippingCost;
 
   useEffect(() => {
     if (!customerLoading && !customer) {
@@ -155,6 +178,7 @@ export default function CheckoutPage() {
         customer_whatsapp: formData.customer_whatsapp.trim(),
         customer_address: formData.customer_address.trim(),
         customer_note: formData.customer_note.trim(),
+        shipping_option_code: selectedShippingCode,
         website: formData.website, // Honeypot
         items: Array.from(itemMap.values()),
       };
@@ -162,12 +186,44 @@ export default function CheckoutPage() {
       const res = await createOrder(payload);
 
       if (res.data && res.data.success) {
-        success('Pesanan berhasil dibuat!');
         clearCart();
         const { order_code, public_token, whatsapp_url } = res.data.data;
+        const targetUrl = `/pesanan/${order_code}?token=${encodeURIComponent(public_token)}`;
 
-        // Redirect to order tracking page
-        navigate(`/pesanan/${order_code}?token=${encodeURIComponent(public_token)}`, {
+        if (paymentConfig?.payment_enabled) {
+          try {
+            const payRes = await payOrder(order_code);
+            const payData = payRes?.data?.data || payRes?.data;
+            const snapToken = payData?.snap_token;
+            if (!snapToken) {
+              throw new Error('Token pembayaran tidak diterima dari server.');
+            }
+            const snap = await loadSnapScript(paymentConfig.snap_js_url, paymentConfig.client_key);
+            const goToOrder = () =>
+              navigate(targetUrl, {
+                replace: true,
+                state: { isNewOrder: true, whatsappUrl: whatsapp_url, fromSnap: true },
+              });
+
+            snap.pay(snapToken, {
+              onSuccess: goToOrder,
+              onPending: goToOrder,
+              onError: goToOrder,
+              onClose: goToOrder,
+            });
+            return;
+          } catch (payErr) {
+            console.error('Midtrans Snap init error:', payErr);
+            toastError(payErr.message || 'Gagal membuka pembayaran Midtrans. Anda dapat melanjutkan pembayaran dari halaman pesanan.');
+            navigate(targetUrl, {
+              state: { isNewOrder: true, whatsappUrl: whatsapp_url },
+            });
+            return;
+          }
+        }
+
+        success('Pesanan berhasil dibuat!');
+        navigate(targetUrl, {
           state: { isNewOrder: true, whatsappUrl: whatsapp_url },
         });
       } else {
@@ -297,6 +353,53 @@ export default function CheckoutPage() {
               />
             </div>
 
+            {/* Layanan / Zona Pengiriman */}
+            {shippingOptions.length > 0 && (
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Truck className="w-3.5 h-3.5 text-brand" />
+                    Pilih Layanan / Zona Ongkos Kirim *
+                  </span>
+                </label>
+                <div className="space-y-2">
+                  {shippingOptions.map((opt) => {
+                    const checked = selectedShippingCode === opt.code;
+                    return (
+                      <label
+                        key={opt.code}
+                        className={`flex items-center justify-between gap-3 p-3 border rounded-sm cursor-pointer transition-colors ${
+                          checked
+                            ? 'border-brand bg-brand-light/40'
+                            : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <input
+                            type="radio"
+                            name="shipping_option_code"
+                            value={opt.code}
+                            checked={checked}
+                            onChange={() => setSelectedShippingCode(opt.code)}
+                            className="accent-brand"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-ink">{opt.name}</p>
+                            {opt.estimate && (
+                              <p className="text-[11px] text-muted-text">Estimasi: {opt.estimate}</p>
+                            )}
+                          </div>
+                        </div>
+                        <span className="font-mono text-xs font-bold text-ink whitespace-nowrap">
+                          {Number(opt.cost) === 0 ? 'Gratis' : formatRupiah(opt.cost)}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="pt-2">
               <Button
                 type="submit"
@@ -306,7 +409,7 @@ export default function CheckoutPage() {
                 disabled={stockIssues.length > 0}
                 className="w-full justify-center"
               >
-                Buat Pesanan Sekarang ({formatRupiah(totalPrice)})
+                Buat Pesanan & Bayar ({formatRupiah(grandTotal)})
               </Button>
             </div>
 
@@ -344,13 +447,22 @@ export default function CheckoutPage() {
             </div>
 
             <div className="pt-4 border-t border-neutral-200 space-y-2 text-sm">
-              <div className="flex justify-between font-bold text-ink pt-1 border-t border-neutral-300">
-                <span>Total Belanja</span>
-                <span className="font-display text-xl text-brand">{formatRupiah(totalPrice)}</span>
+              <div className="flex justify-between text-xs text-neutral-600">
+                <span>Subtotal Barang</span>
+                <span className="font-mono font-semibold text-ink">{formatRupiah(totalPrice)}</span>
               </div>
-              <p className="text-[11px] text-muted-text italic">
-                * Belum termasuk ongkos kirim ekspedisi (J&T, JNE, SiCepat, dll).
-              </p>
+              <div className="flex justify-between text-xs text-neutral-600">
+                <span className="truncate pr-2">
+                  Ongkir {selectedShipping ? `(${selectedShipping.name})` : ''}
+                </span>
+                <span className="font-mono font-semibold text-ink whitespace-nowrap">
+                  {shippingCost === 0 ? 'Gratis' : formatRupiah(shippingCost)}
+                </span>
+              </div>
+              <div className="flex justify-between font-bold text-ink pt-2 border-t border-neutral-300">
+                <span>Total Pembayaran</span>
+                <span className="font-display text-xl text-brand">{formatRupiah(grandTotal)}</span>
+              </div>
             </div>
           </div>
         </div>

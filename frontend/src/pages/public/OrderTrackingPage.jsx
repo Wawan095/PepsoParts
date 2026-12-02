@@ -15,10 +15,12 @@ import {
 } from 'lucide-react';
 import { customerConfirmOrderReceived, getOrderByCode, getPublicSettings } from '../../api/endpoints';
 import { formatRupiah, formatDate } from '../../utils/format';
-import { OrderStatusBadge } from '../../components/ui/Badge';
+import { OrderStatusBadge, PaymentStatusBadge } from '../../components/ui/Badge';
+import PaymentStatusPanel from '../../components/payment/PaymentStatusPanel';
 import Button from '../../components/ui/Button';
 import Skeleton from '../../components/ui/Skeleton';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 
 export default function OrderTrackingPage() {
@@ -28,6 +30,7 @@ export default function OrderTrackingPage() {
   const location = useLocation();
   const { customer, loading: customerLoading } = useCustomerAuth();
   const { success, error: showError } = useToast();
+  const { confirm } = useConfirm();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -82,7 +85,13 @@ export default function OrderTrackingPage() {
   };
 
   const handleConfirmReceived = async () => {
-    if (!order || !window.confirm('Konfirmasi bahwa pesanan ini sudah Anda terima?')) return;
+    if (!order) return;
+    const ok = await confirm({
+      title: 'Konfirmasi Penerimaan',
+      message: 'Konfirmasi bahwa pesanan ini sudah Anda terima dengan baik?',
+      confirmText: 'Ya, Sudah Diterima',
+    });
+    if (!ok) return;
 
     setConfirmingReceived(true);
     try {
@@ -198,8 +207,11 @@ export default function OrderTrackingPage() {
             </p>
           </div>
           <div className="flex flex-col items-start sm:items-end gap-1.5">
-            <span className="text-xs text-muted-text">Status Pesanan:</span>
-            <OrderStatusBadge status={order.status} />
+            <span className="text-xs text-muted-text">Status Pesanan & Pembayaran:</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <OrderStatusBadge status={order.status} />
+              <PaymentStatusBadge status={order.payment_status} />
+            </div>
           </div>
         </div>
 
@@ -241,6 +253,13 @@ export default function OrderTrackingPage() {
           </div>
         )}
       </div>
+
+      {/* Panel Pembayaran Midtrans (4 Keadaan: Sukses / Menunggu / Gagal / Kedaluwarsa) */}
+      <PaymentStatusPanel
+        order={order}
+        token={token}
+        onOrderUpdated={(updates) => setOrder((prev) => (prev ? { ...prev, ...updates } : prev))}
+      />
 
       {order.status === 'shipped' && (
         <div className="bg-white border border-neutral-200 rounded-sm p-5 mb-6">
@@ -299,11 +318,29 @@ export default function OrderTrackingPage() {
           ))}
         </div>
 
-        <div className="pt-4 border-t border-neutral-200 flex justify-between items-baseline">
-          <span className="font-display font-bold uppercase text-base text-ink">Total Pembayaran</span>
-          <span className="font-display font-black text-2xl text-brand">
-            {formatRupiah(order.total_amount)}
-          </span>
+        <div className="pt-4 border-t border-neutral-200 space-y-2">
+          {(Number(order.shipping_cost || 0) > 0 || order.shipping_method) && (
+            <>
+              <div className="flex justify-between text-xs text-muted-text">
+                <span>Subtotal Barang</span>
+                <span className="font-mono font-semibold text-ink">
+                  {formatRupiah(Number(order.subtotal_amount || order.total_amount - (order.shipping_cost || 0)))}
+                </span>
+              </div>
+              <div className="flex justify-between text-xs text-muted-text">
+                <span>Ongkos Kirim ({order.shipping_method || 'Pengiriman'})</span>
+                <span className="font-mono font-semibold text-ink">
+                  {Number(order.shipping_cost || 0) === 0 ? 'Gratis' : formatRupiah(order.shipping_cost)}
+                </span>
+              </div>
+            </>
+          )}
+          <div className="flex justify-between items-baseline pt-1">
+            <span className="font-display font-bold uppercase text-base text-ink">Total Pembayaran</span>
+            <span className="font-display font-black text-2xl text-brand">
+              {formatRupiah(order.total_amount)}
+            </span>
+          </div>
         </div>
       </div>
 

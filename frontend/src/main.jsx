@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import { ToastProvider } from './context/ToastContext';
+import { ConfirmProvider } from './context/ConfirmContext';
 import { MotorProvider } from './context/MotorContext';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider } from './context/AuthContext';
@@ -15,15 +16,17 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <SmoothScrollProvider>
         <ToastProvider>
-          <MotorProvider>
-            <CartProvider>
-              <AuthProvider>
-                <CustomerAuthProvider>
-                  <App />
-                </CustomerAuthProvider>
-              </AuthProvider>
-            </CartProvider>
-          </MotorProvider>
+          <ConfirmProvider>
+            <MotorProvider>
+              <CartProvider>
+                <AuthProvider>
+                  <CustomerAuthProvider>
+                    <App />
+                  </CustomerAuthProvider>
+                </AuthProvider>
+              </CartProvider>
+            </MotorProvider>
+          </ConfirmProvider>
         </ToastProvider>
       </SmoothScrollProvider>
     </BrowserRouter>

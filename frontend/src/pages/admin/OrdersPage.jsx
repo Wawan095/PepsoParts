@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, Eye, Filter, Calendar, RefreshCw, Trash2, AlertTriangle, X } from 'lucide-react';
 import { adminGetOrders, adminDeleteOrder } from '../../api/endpoints';
 import { formatRupiah, formatDate } from '../../utils/format';
-import { OrderStatusBadge } from '../../components/ui/Badge';
+import { OrderStatusBadge, PaymentStatusBadge } from '../../components/ui/Badge';
 import { useToast } from '../../context/ToastContext';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -222,6 +222,7 @@ export default function OrdersPage() {
                 <th className="py-3 px-4 font-bold text-center">Item</th>
                 <th className="py-3 px-4 font-bold text-right">Total</th>
                 <th className="py-3 px-4 font-bold text-center">Status</th>
+                <th className="py-3 px-4 font-bold text-center">Pembayaran</th>
                 <th className="py-3 px-4 font-bold text-center">Aksi</th>
               </tr>
             </thead>
@@ -229,14 +230,14 @@ export default function OrdersPage() {
               {loading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={7} className="p-4">
+                    <td colSpan={8} className="p-4">
                       <Skeleton className="h-4 w-full" />
                     </td>
                   </tr>
                 ))
               ) : toArray(orders).length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-muted-text">
+                  <td colSpan={8} className="py-12 text-center text-muted-text">
                     Tidak ada pesanan yang sesuai dengan filter.
                   </td>
                 </tr>
@@ -261,6 +262,16 @@ export default function OrdersPage() {
                     </td>
                     <td className="py-3 px-4 text-center">
                       <OrderStatusBadge status={order.status} />
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <div className="flex flex-col items-center gap-1">
+                        <PaymentStatusBadge status={order.payment_status} />
+                        {order.midtrans_transaction_id && (
+                          <span className="font-mono text-[10px] text-muted-text" title="ID Transaksi Midtrans">
+                            {order.midtrans_transaction_id}
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3 px-4 text-center whitespace-nowrap">
                       <div className="flex items-center justify-center gap-1.5">

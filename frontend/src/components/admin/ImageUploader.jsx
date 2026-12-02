@@ -2,6 +2,8 @@ import React, { useState, useRef } from 'react';
 import { Upload, Star, Trash2, Camera, Image as ImageIcon } from 'lucide-react';
 import Button from '../ui/Button';
 import { getCsrfToken } from '../../api/client';
+import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export default function ImageUploader({
   productId,
@@ -9,6 +11,8 @@ export default function ImageUploader({
   onImagesChange,
   disabled = false,
 }) {
+  const { error: toastError } = useToast();
+  const { confirm } = useConfirm();
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -17,7 +21,7 @@ export default function ImageUploader({
     if (!files || files.length === 0) return;
 
     if (!productId) {
-      alert('Simpan data produk terlebih dahulu sebelum mengunggah foto.');
+      toastError('Simpan data produk terlebih dahulu sebelum mengunggah foto.');
       return;
     }
 
@@ -46,7 +50,7 @@ export default function ImageUploader({
         onImagesChange(json.data.images);
       }
     } catch (err) {
-      alert(err.message || 'Terjadi kesalahan saat upload gambar');
+      toastError(err.message || 'Terjadi kesalahan saat upload gambar');
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -69,12 +73,18 @@ export default function ImageUploader({
         onImagesChange(json.data.images);
       }
     } catch (err) {
-      alert('Gagal mengubah foto utama');
+      toastError('Gagal mengubah foto utama');
     }
   };
 
   const handleDelete = async (imageId) => {
-    if (!confirm('Apakah Anda yakin ingin menghapus foto ini?')) return;
+    const ok = await confirm({
+      title: 'Hapus Foto Produk',
+      message: 'Apakah Anda yakin ingin menghapus foto ini?',
+      confirmText: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!ok) return;
 
     try {
       const res = await fetch(`/api/admin/products/${productId}/images/${imageId}`, {
@@ -89,7 +99,7 @@ export default function ImageUploader({
         onImagesChange(json.data.images);
       }
     } catch (err) {
-      alert('Gagal menghapus gambar');
+      toastError('Gagal menghapus gambar');
     }
   };
 

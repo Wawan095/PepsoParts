@@ -9,9 +9,11 @@ import {
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export default function CategoriesPage() {
   const { success, error: toastError } = useToast();
+  const { confirm } = useConfirm();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState({ open: false, isEdit: false, data: { name: '', code: '', sort_order: '0', is_active: 1 } });
@@ -83,7 +85,13 @@ export default function CategoriesPage() {
   };
 
   const handleDelete = async (cat) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus kategori '${cat.name}'?`)) return;
+    const ok = await confirm({
+      title: 'Hapus Kategori',
+      message: `Apakah Anda yakin ingin menghapus kategori '${cat.name}'?`,
+      confirmText: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await adminDeleteCategory(cat.id);
       success('Kategori berhasil dihapus.');

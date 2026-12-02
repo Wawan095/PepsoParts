@@ -70,6 +70,19 @@ export function OrderStatusBadge({ status }) {
   return <Badge variant={current.variant}>{current.label}</Badge>;
 }
 
+export function PaymentStatusBadge({ status }) {
+  const map = {
+    unpaid: { label: 'Belum Dibayar', variant: 'default' },
+    pending: { label: 'Menunggu Bayar', variant: 'gradeFair' },
+    paid: { label: 'Lunas', variant: 'available' },
+    failed: { label: 'Gagal', variant: 'gradePoor' },
+    expired: { label: 'Kedaluwarsa', variant: 'unavailable' },
+    refunded: { label: 'Refund', variant: 'gradeGood' },
+  };
+  const current = map[status] || { label: status || 'Belum Dibayar', variant: 'default' };
+  return <Badge variant={current.variant}>{current.label}</Badge>;
+}
+
 export function GradeBadge({ grade, percent }) {
   const map = {
     excellent: { label: 'Mulus', variant: 'gradeExcellent' },

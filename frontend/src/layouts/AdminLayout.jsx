@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -17,15 +17,18 @@ import {
   Users,
 } from 'lucide-react';
 import Logo from '../components/ui/Logo';
+import PageTransition from '../components/ui/PageTransition';
 import { useAuth } from '../context/AuthContext';
 import { adminGetOrderNotifications } from '../api/endpoints';
 import { useToast } from '../context/ToastContext';
+import { useConfirm } from '../context/ConfirmContext';
 
 export default function AdminLayout() {
   const { admin, logout, isAuthenticated, loading } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const { success } = useToast();
+  const { confirm } = useConfirm();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [orderNotificationCount, setOrderNotificationCount] = useState(0);
   const lastCustomerReceivedCount = useRef(null);
@@ -91,7 +94,13 @@ export default function AdminLayout() {
   ];
 
   const handleLogout = async () => {
-    if (confirm('Apakah Anda yakin ingin keluar dari sesi admin?')) {
+    const ok = await confirm({
+      title: 'Keluar Sesi Admin',
+      message: 'Apakah Anda yakin ingin keluar dari sesi admin?',
+      confirmText: 'Ya, Keluar',
+      variant: 'danger',
+    });
+    if (ok) {
       await logout();
       navigate('/login');
     }
@@ -216,7 +225,19 @@ export default function AdminLayout() {
 
         {/* Page Content */}
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="min-h-[50vh] flex items-center justify-center">
+                <div className="text-xs font-display font-bold text-muted-text uppercase tracking-widest animate-pulse">
+                  Memuat...
+                </div>
+              </div>
+            }
+          >
+            <PageTransition routeKey={location.pathname}>
+              <Outlet />
+            </PageTransition>
+          </Suspense>
         </main>
       </div>
 

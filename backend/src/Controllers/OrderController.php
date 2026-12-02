@@ -170,6 +170,20 @@ class OrderController
         $sessionCustId = Session::get('customer_id');
         $customerId = ($sessionCustId && is_numeric($sessionCustId)) ? (int)$sessionCustId : null;
 
+        // Validasi pilihan ongkos kirim di sisi server (anti manipulasi harga)
+        $shippingOptions = $this->settings->getShippingOptions(true);
+        $requestedShipCode = trim((string)($body['shipping_option_code'] ?? ''));
+        $selectedShipping = null;
+        foreach ($shippingOptions as $opt) {
+            if ($opt['code'] === $requestedShipCode) {
+                $selectedShipping = $opt;
+                break;
+            }
+        }
+        if ($selectedShipping === null && !empty($shippingOptions)) {
+            $selectedShipping = $shippingOptions[0];
+        }
+
         try {
             $result = $this->orders->createOrder([
                 'customer_id'        => $customerId,
@@ -177,6 +191,8 @@ class OrderController
                 'customer_whatsapp'  => $wa,
                 'customer_address'   => $addr,
                 'customer_note'      => $note,
+                'shipping_method'    => $selectedShipping['name'] ?? 'Pengiriman Standar',
+                'shipping_cost'      => (float)($selectedShipping['cost'] ?? 0),
                 'items'              => $items,
             ]);
 

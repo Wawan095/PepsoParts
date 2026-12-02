@@ -35,16 +35,21 @@ class MockProvider implements AiProviderInterface
                     'Blok Seher Ninja RR',
                     'Cara rawat Super KIPS',
                     'Rekomendasi oli samping',
-                    'Lokasi bengkel Sentul'
+                    'Lokasi toko Bekasi'
                 ],
                 'fallback_to_whatsapp' => false
             ];
         }
 
         // 2. Pertanyaan Lokasi / Alamat / Bengkel / Jam Buka
-        if (preg_match('/\b(lokasi|alamat|bengkel|toko|sentul|bogor|maps|posisi|buka|tutup|jam operasional)\b/i', $msgLower)) {
+        if (preg_match('/\b(lokasi|alamat|bengkel|toko|bekasi|maps|posisi|buka|tutup|jam operasional|dimana|di mana)\b/i', $msgLower)) {
+            $addrStmt = $this->db->query("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('address', 'opening_hours')");
+            $storeSettings = $addrStmt ? ($addrStmt->fetchAll(PDO::FETCH_KEY_PAIR) ?: []) : [];
+            $storeAddress = trim((string)($storeSettings['address'] ?? '')) ?: 'Kota Bekasi';
+            $openingHours = trim((string)($storeSettings['opening_hours'] ?? '')) ?: 'Senin–Sabtu pukul 09.00 - 17.00 WIB (Minggu janjian dulu)';
+
             return [
-                'text' => "Bengkel dan gudang PEPSO PARTS berlokasi di area Sentul, Babakan Madang, Kabupaten Bogor (Dekat Sirkuit Sentul). Buka Senin–Sabtu pukul 09.00 - 17.00 WIB (Minggu janjian dulu). Mau mampir langsung untuk cek fisik barang atau kirim via ekspedisi ke seluruh Indonesia bisa banget Bro!",
+                'text' => "Toko dan gudang PEPSO PARTS berlokasi di {$storeAddress}. Jam operasional: {$openingHours}. Mau mampir langsung untuk cek fisik barang atau kirim via ekspedisi ke seluruh Indonesia bisa banget Bro!",
                 'suggested_products' => [],
                 'quick_replies' => [
                     'Hubungi via WhatsApp',

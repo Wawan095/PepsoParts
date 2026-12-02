@@ -2,7 +2,30 @@
 import api from './client';
 
 // ── Settings ──────────────────────────────────────────────────
-export const getPublicSettings = () => api.get('/settings/public');
+let publicSettingsCache = null;
+let publicSettingsPromise = null;
+
+export const getCachedPublicSettings = () => publicSettingsCache;
+
+export const getPublicSettings = (force = false) => {
+  if (!force && publicSettingsCache) {
+    return Promise.resolve({ success: true, data: publicSettingsCache });
+  }
+  if (!force && publicSettingsPromise) {
+    return publicSettingsPromise;
+  }
+  publicSettingsPromise = api.get('/settings/public').then((res) => {
+    if (res?.data) {
+      publicSettingsCache = res.data;
+    }
+    publicSettingsPromise = null;
+    return res;
+  }).catch((err) => {
+    publicSettingsPromise = null;
+    throw err;
+  });
+  return publicSettingsPromise;
+};
 
 // ── Master Data ───────────────────────────────────────────────
 export const getCategories  = () => api.get('/categories');
@@ -29,10 +52,23 @@ export const validateCart = (items) => api.post('/cart/validate', { items });
 export const createOrder   = (data) => api.post('/orders', data);
 export const getOrderByCode = (code, token) => api.get(`/orders/${code}?token=${encodeURIComponent(token)}`);
 
+// ── Pembayaran Midtrans ───────────────────────────────────────
+export const getPaymentConfig = () => api.get('/payments/config');
+export const payOrder = (code) => api.post(`/orders/${encodeURIComponent(code)}/pay`);
+export const cancelOrderPayment = (code) => api.post(`/orders/${encodeURIComponent(code)}/cancel`);
+export const getOrderPaymentStatus = (code, token = '', sync = false) => {
+  const qs = new URLSearchParams();
+  if (token) qs.set('token', token);
+  if (sync) qs.set('sync', '1');
+  const query = qs.toString();
+  return api.get(`/orders/${encodeURIComponent(code)}/payment${query ? `?${query}` : ''}`);
+};
+
 // ── Autentikasi Terpadu (Admin & Pelanggan) ────────────────────
 export const unifiedLogin = (email, password) => api.post('/auth/login', { email, password });
 
 // ── Akun pelanggan ────────────────────────────────────────────
+export const customerRequestRegisterOtp = (data) => api.post('/customer/register/request-otp', data);
 export const customerRegister = (data) => api.post('/customer/register', data);
 export const customerLogin = (data) => api.post('/customer/login', data);
 export const customerLogout = () => api.post('/customer/logout');

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import Logo from '../components/ui/Logo';
 import Input from '../components/ui/Input';
@@ -6,8 +6,8 @@ import Button from '../components/ui/Button';
 import { useAuth } from '../context/AuthContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useToast } from '../context/ToastContext';
-import { unifiedLogin, customerRegister } from '../api/endpoints';
-import { LockKeyhole, Mail, Phone, UserRound } from 'lucide-react';
+import { unifiedLogin, customerRegister, customerRequestRegisterOtp } from '../api/endpoints';
+import { LockKeyhole, Mail, Phone, UserRound, ShieldCheck, ArrowLeft } from 'lucide-react';
 
 export default function LoginPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -36,6 +36,18 @@ export default function LoginPage() {
     confirmPassword: '',
   });
   const [fieldErrors, setFieldErrors] = useState({});
+  const [otpStep, setOtpStep] = useState('form'); // 'form' | 'otp'
+  const [otpCode, setOtpCode] = useState('');
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [devOtpHint, setDevOtpHint] = useState(null);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   // ── Loading guard ──
   if (adminLoading || customerLoading) {
@@ -55,6 +67,9 @@ export default function LoginPage() {
   const switchMode = (nextMode) => {
     setMode(nextMode);
     setFieldErrors({});
+    setOtpStep('form');
+    setOtpCode('');
+    setDevOtpHint(null);
     setSearchParams(nextMode === 'register' ? { mode: 'register' } : {});
   };
 
@@ -95,9 +110,9 @@ export default function LoginPage() {
     }
   };
 
-  // ── Submit Pendaftaran Pelanggan Baru ──
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
+  // ── Langkah 1: Kirim Kode OTP Pendaftaran ──
+  const handleRequestOtp = async (e) => {
+    if (e) e.preventDefault();
     const errors = {};
     if (!registerForm.name.trim()) errors.name = 'Nama wajib diisi.';
     if (!registerForm.whatsapp.trim()) errors.whatsapp = 'Nomor WhatsApp wajib diisi.';
@@ -113,24 +128,59 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
+    setFieldErrors({});
+    try {
+      const res = await customerRequestRegisterOtp({
+        name: registerForm.name.trim(),
+        email: registerForm.email.trim(),
+        whatsapp: registerForm.whatsapp.trim(),
+        password: registerForm.password,
+      });
+      setOtpStep('otp');
+      setOtpCooldown(res?.data?.cooldown_seconds || 60);
+      setDevOtpHint(res?.data?.dev_otp || null);
+      success(res?.data?.message || 'Kode OTP berhasil dikirim ke email Anda.');
+    } catch (err) {
+      if (err.fields && Object.keys(err.fields).length > 0) {
+        setFieldErrors(err.fields);
+      } else {
+        showError(err.message || 'Gagal mengirim kode OTP.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // ── Langkah 2: Verifikasi OTP & Buat Akun Pelanggan Baru ──
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    const cleanOtp = otpCode.replace(/\D/g, '');
+    if (cleanOtp.length !== 6) {
+      setFieldErrors({ otp_code: 'Masukkan 6 digit kode OTP.' });
+      return;
+    }
+
+    setSubmitting(true);
+    setFieldErrors({});
     try {
       const payload = {
         name: registerForm.name.trim(),
         email: registerForm.email.trim(),
         whatsapp: registerForm.whatsapp.trim(),
         password: registerForm.password,
+        otp_code: cleanOtp,
       };
       const res = await customerRegister(payload);
       if (res?.data?.customer) {
         setCustomerSession(res.data.customer, res.data.csrf_token);
       }
-      success('Akun berhasil dibuat. Selamat datang!');
+      success('Akun berhasil diverifikasi dan dibuat. Selamat datang!');
       navigate('/', { replace: true });
     } catch (err) {
       if (err.fields && Object.keys(err.fields).length > 0) {
         setFieldErrors(err.fields);
       } else {
-        showError(err.message || 'Pendaftaran gagal. Silakan coba lagi.');
+        showError(err.message || 'Verifikasi OTP gagal. Silakan periksa kembali kode Anda.');
       }
     } finally {
       setSubmitting(false);
@@ -243,75 +293,141 @@ export default function LoginPage() {
                 </p>
               </div>
 
-              <form onSubmit={handleRegisterSubmit} className="space-y-4">
-                <Input
-                  label="Nama Lengkap"
-                  name="name"
-                  autoComplete="name"
-                  required
-                  icon={UserRound}
-                  placeholder="Nama Lengkap"
-                  value={registerForm.name}
-                  onChange={handleRegisterChange}
-                  error={fieldErrors.name}
-                />
+              {otpStep === 'form' ? (
+                <form onSubmit={handleRequestOtp} className="space-y-4">
+                  <Input
+                    label="Nama Lengkap"
+                    name="name"
+                    autoComplete="name"
+                    required
+                    icon={UserRound}
+                    placeholder="Nama Lengkap"
+                    value={registerForm.name}
+                    onChange={handleRegisterChange}
+                    error={fieldErrors.name}
+                  />
 
-                <Input
-                  label="Nomor WhatsApp"
-                  name="whatsapp"
-                  type="tel"
-                  autoComplete="tel"
-                  required
-                  icon={Phone}
-                  placeholder="08xxxxxxxxxx"
-                  value={registerForm.whatsapp}
-                  onChange={handleRegisterChange}
-                  error={fieldErrors.whatsapp}
-                />
+                  <Input
+                    label="Nomor WhatsApp"
+                    name="whatsapp"
+                    type="tel"
+                    autoComplete="tel"
+                    required
+                    icon={Phone}
+                    placeholder="08xxxxxxxxxx"
+                    value={registerForm.whatsapp}
+                    onChange={handleRegisterChange}
+                    error={fieldErrors.whatsapp}
+                  />
 
-                <Input
-                  label="Email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  icon={Mail}
-                  placeholder="nama@email.com"
-                  value={registerForm.email}
-                  onChange={handleRegisterChange}
-                  error={fieldErrors.email}
-                />
+                  <Input
+                    label="Email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    icon={Mail}
+                    placeholder="nama@email.com"
+                    value={registerForm.email}
+                    onChange={handleRegisterChange}
+                    error={fieldErrors.email}
+                  />
 
-                <Input
-                  label="Kata Sandi"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  icon={LockKeyhole}
-                  placeholder="Minimal 8 karakter"
-                  value={registerForm.password}
-                  onChange={handleRegisterChange}
-                  error={fieldErrors.password}
-                />
+                  <Input
+                    label="Kata Sandi"
+                    name="password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    icon={LockKeyhole}
+                    placeholder="Minimal 8 karakter"
+                    value={registerForm.password}
+                    onChange={handleRegisterChange}
+                    error={fieldErrors.password}
+                  />
 
-                <Input
-                  label="Ulangi Kata Sandi"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  icon={LockKeyhole}
-                  placeholder="Ulangi kata sandi"
-                  value={registerForm.confirmPassword}
-                  onChange={handleRegisterChange}
-                  error={fieldErrors.confirmPassword}
-                />
+                  <Input
+                    label="Ulangi Kata Sandi"
+                    name="confirmPassword"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    icon={LockKeyhole}
+                    placeholder="Ulangi kata sandi"
+                    value={registerForm.confirmPassword}
+                    onChange={handleRegisterChange}
+                    error={fieldErrors.confirmPassword}
+                  />
 
-                <Button type="submit" variant="primary" fullWidth loading={submitting}>
-                  Daftar Sekarang
-                </Button>
-              </form>
+                  <Button type="submit" variant="primary" fullWidth loading={submitting} icon={ShieldCheck}>
+                    Kirim Kode OTP
+                  </Button>
+                </form>
+              ) : (
+                <form onSubmit={handleRegisterSubmit} className="space-y-4">
+                  <div className="p-3.5 bg-neutral-50 border border-neutral-200 rounded-sm text-xs text-neutral-700 leading-relaxed">
+                    Kode OTP 6 digit telah dikirim ke{' '}
+                    <strong className="text-ink">{registerForm.email}</strong>. Masukkan kode tersebut untuk memvalidasi akun Anda.
+                  </div>
+
+                  {devOtpHint && (
+                    <div className="p-3 bg-amber-50 border border-amber-200 rounded-sm text-xs text-amber-900">
+                      <span className="font-bold block">Mode Lokal (SMTP belum diatur):</span>
+                      Kode OTP uji coba Anda: <strong className="font-mono text-sm tracking-widest">{devOtpHint}</strong>
+                    </div>
+                  )}
+
+                  <Input
+                    label="Kode OTP (6 Digit)"
+                    name="otp_code"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    icon={ShieldCheck}
+                    placeholder="000000"
+                    value={otpCode}
+                    onChange={(e) => {
+                      setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                      setFieldErrors((prev) => ({ ...prev, otp_code: null }));
+                    }}
+                    error={fieldErrors.otp_code}
+                    className="font-mono text-center tracking-[0.4em] text-lg font-bold"
+                  />
+
+                  <Button type="submit" variant="primary" fullWidth loading={submitting}>
+                    Verifikasi & Buat Akun
+                  </Button>
+
+                  <div className="flex items-center justify-between pt-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOtpStep('form');
+                        setOtpCode('');
+                        setFieldErrors({});
+                      }}
+                      className="inline-flex items-center gap-1 text-muted-text hover:text-ink font-medium"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Ubah Data
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={otpCooldown > 0 || submitting}
+                      onClick={() => handleRequestOtp()}
+                      className={`font-bold ${
+                        otpCooldown > 0
+                          ? 'text-neutral-400 cursor-not-allowed'
+                          : 'text-brand hover:underline'
+                      }`}
+                    >
+                      {otpCooldown > 0 ? `Kirim Ulang (${otpCooldown}d)` : 'Kirim Ulang OTP'}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               <div className="mt-6 text-center text-xs text-muted-text border-t border-neutral-100 pt-4">
                 Sudah memiliki akun?{' '}

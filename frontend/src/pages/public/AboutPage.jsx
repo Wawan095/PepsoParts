@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Phone, MapPin, Clock, ExternalLink, Facebook, ShoppingBag } from 'lucide-react';
-import { getPublicSettings } from '../../api/endpoints';
+import { getPublicSettings, getCachedPublicSettings } from '../../api/endpoints';
 import { buildWhatsAppUrl } from '../../utils/format';
 import AnimatedHeading from '../../components/ui/AnimatedHeading';
 
 export default function AboutPage() {
-  const [settings, setSettings] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState(() => getCachedPublicSettings() || {});
+  const [loading, setLoading] = useState(() => !getCachedPublicSettings());
 
   useEffect(() => {
     getPublicSettings()

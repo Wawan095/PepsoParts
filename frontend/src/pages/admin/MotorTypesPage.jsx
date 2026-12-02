@@ -9,9 +9,11 @@ import {
 import Button from '../../components/ui/Button';
 import Input, { Textarea } from '../../components/ui/Input';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 
 export default function MotorTypesPage() {
   const { success, error: toastError } = useToast();
+  const { confirm } = useConfirm();
   const [motorTypes, setMotorTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState({
@@ -89,7 +91,13 @@ export default function MotorTypesPage() {
   };
 
   const handleDelete = async (m) => {
-    if (!confirm(`Apakah Anda yakin ingin menghapus tipe motor '${m.name}'?`)) return;
+    const ok = await confirm({
+      title: 'Hapus Tipe Motor',
+      message: `Apakah Anda yakin ingin menghapus tipe motor '${m.name}'?`,
+      confirmText: 'Ya, Hapus',
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await adminDeleteMotorType(m.id);
       success('Tipe motor berhasil dihapus.');

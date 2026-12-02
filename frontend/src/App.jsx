@@ -1,13 +1,14 @@
 import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import PublicLayout from './layouts/PublicLayout';
+import LandingPage from './pages/public/LandingPage';
 import HomePage from './pages/public/HomePage';
+import AboutPage from './pages/public/AboutPage';
+import ContactPage from './pages/public/ContactPage';
 import NotFoundPage from './pages/public/NotFoundPage';
 
-// Lazy-load rute publik
+// Lazy-load rute publik lainnya
 const ProductDetailPage = lazy(() => import('./pages/public/ProductDetailPage'));
-const AboutPage         = lazy(() => import('./pages/public/AboutPage'));
-const ContactPage       = lazy(() => import('./pages/public/ContactPage'));
 const CartPage          = lazy(() => import('./pages/public/CartPage'));
 const CheckoutPage      = lazy(() => import('./pages/public/CheckoutPage'));
 const OrderTrackingPage = lazy(() => import('./pages/public/OrderTrackingPage'));
@@ -32,7 +33,7 @@ const UsersPage         = lazy(() => import('./pages/admin/UsersPage'));
 
 function PageLoader() {
   return (
-    <div className="min-h-[50vh] flex items-center justify-center">
+    <div className="min-h-[50vh] flex items-center justify-center animate-pulse">
       <div className="text-xs font-display font-bold text-muted-text uppercase tracking-widest">
         Memuat...
       </div>
@@ -46,13 +47,15 @@ export default function App() {
       <Routes>
         {/* ── Rute Publik ── */}
         <Route element={<PublicLayout />}>
-          <Route path="/"       element={<HomePage />} />
+          <Route path="/"       element={<LandingPage />} />
+          <Route path="/katalog" element={<HomePage />} />
           <Route path="/tentang" element={<AboutPage />} />
           <Route path="/kontak"  element={<ContactPage />} />
           <Route path="/produk/:slug" element={<ProductDetailPage />} />
           <Route path="/keranjang" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/pesanan/:code" element={<OrderTrackingPage />} />
+          <Route path="/pembayaran/:code" element={<OrderTrackingPage />} />
           <Route path="/akun" element={<CustomerAccountPage />} />
           <Route path="*"       element={<NotFoundPage />} />
         </Route>

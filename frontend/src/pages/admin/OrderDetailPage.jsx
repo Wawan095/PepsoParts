@@ -22,8 +22,9 @@ import {
   adminDeleteOrder,
 } from '../../api/endpoints';
 import { formatRupiah, formatDate } from '../../utils/format';
-import { OrderStatusBadge } from '../../components/ui/Badge';
+import { OrderStatusBadge, PaymentStatusBadge } from '../../components/ui/Badge';
 import { useToast } from '../../context/ToastContext';
+import { useConfirm } from '../../context/ConfirmContext';
 import Button from '../../components/ui/Button';
 import Textarea from '../../components/ui/Textarea';
 import Skeleton from '../../components/ui/Skeleton';
@@ -32,6 +33,7 @@ export default function OrderDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { success, error: toastError } = useToast();
+  const { confirm } = useConfirm();
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -126,7 +128,13 @@ export default function OrderDetailPage() {
         ? 'Apakah Anda yakin ingin MEMBATALKAN pesanan ini? Stok barang akan dikembalikan ke katalog jika sebelumnya pesanan sudah dikonfirmasi.'
         : `Ubah status pesanan menjadi "${newStatus}"?`;
 
-    if (!window.confirm(confirmMsg)) return;
+    const ok = await confirm({
+      title: newStatus === 'cancelled' ? 'Batalkan Pesanan' : 'Perbarui Status Pesanan',
+      message: confirmMsg,
+      confirmText: newStatus === 'cancelled' ? 'Ya, Batalkan' : 'Ya, Perbarui',
+      variant: newStatus === 'cancelled' ? 'danger' : 'primary',
+    });
+    if (!ok) return;
 
     setUpdatingStatus(true);
     try {
@@ -215,8 +223,9 @@ export default function OrderDetailPage() {
 
         {/* Status & Action Buttons */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <div className="mr-2">
+          <div className="mr-2 flex items-center gap-2">
             <OrderStatusBadge status={order.status} />
+            <PaymentStatusBadge status={order.payment_status} />
           </div>
 
           {order.status === 'new' && (
@@ -299,6 +308,48 @@ export default function OrderDetailPage() {
                   <p className="mt-1 italic text-neutral-800 bg-neutral-50 p-2.5 rounded-sm border border-neutral-200">
                     "{order.customer_note}"
                   </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Info Pembayaran Midtrans */}
+          <div className="bg-white border border-neutral-200 rounded-sm p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-ink">
+                Pembayaran Midtrans
+              </h3>
+              <PaymentStatusBadge status={order.payment_status} />
+            </div>
+            <div className="text-xs space-y-2 text-neutral-700">
+              <div>
+                <span className="text-muted-text block">ID Transaksi Midtrans</span>
+                <span className="font-mono font-bold text-ink break-all">
+                  {order.latest_payment?.transaction_id || '-'}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-text block">Order ID Midtrans</span>
+                <span className="font-mono text-ink break-all">
+                  {order.latest_payment?.midtrans_order_id || '-'}
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-text block">Metode / Channel</span>
+                <span className="font-semibold uppercase text-ink">
+                  {order.latest_payment?.payment_channel || order.latest_payment?.payment_type || '-'}
+                </span>
+              </div>
+              {order.latest_payment?.va_number && (
+                <div>
+                  <span className="text-muted-text block">Nomor VA / Kode Bayar</span>
+                  <span className="font-mono font-bold text-ink">{order.latest_payment.va_number}</span>
+                </div>
+              )}
+              {(order.paid_at || order.latest_payment?.paid_at) && (
+                <div>
+                  <span className="text-muted-text block">Waktu Lunas</span>
+                  <span className="text-ink">{formatDate(order.paid_at || order.latest_payment?.paid_at)}</span>
                 </div>
               )}
             </div>
@@ -410,6 +461,26 @@ export default function OrderDetailPage() {
                 ))}
               </tbody>
               <tfoot className="bg-neutral-50 border-t border-neutral-200 font-bold">
+                {(Number(order.shipping_cost || 0) > 0 || order.shipping_method) && (
+                  <>
+                    <tr className="text-xs text-neutral-600 font-normal">
+                      <td colSpan={3} className="pt-2.5 pb-1 px-4 text-right">
+                        Subtotal Barang
+                      </td>
+                      <td className="pt-2.5 pb-1 px-4 text-right font-mono">
+                        {formatRupiah(Number(order.subtotal_amount || order.total_amount - (order.shipping_cost || 0)))}
+                      </td>
+                    </tr>
+                    <tr className="text-xs text-neutral-600 font-normal">
+                      <td colSpan={3} className="py-1 px-4 text-right">
+                        Ongkos Kirim ({order.shipping_method || 'Pengiriman'})
+                      </td>
+                      <td className="py-1 px-4 text-right font-mono">
+                        {Number(order.shipping_cost || 0) === 0 ? 'Gratis' : formatRupiah(order.shipping_cost)}
+                      </td>
+                    </tr>
+                  </>
+                )}
                 <tr>
                   <td colSpan={3} className="py-3 px-4 text-right uppercase font-display text-sm text-ink">
                     Total Pesanan
