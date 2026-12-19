@@ -213,13 +213,13 @@ class MockProvider implements AiProviderInterface
         // 10. Jawaban Umum Cerdas & Ramah (Mampu menjawab apa pun seputar Ninja 2-Tak dan bengkel)
         return [
             'text' => "Maaf Bro, untuk '{$message}' belum tersedia di katalog PEPSO PARTS saat ini. Kami fokus pada suku cadang bekas original copotan Kawasaki Ninja 2-Tak (Ninja R, RR, SS).\n\n" .
-                      "Kalau barang yang kamu cari belum ada di etalase, bisa jadi unit motor bahan baru masuk dan lagi proses pembongkaran di bengkel Sentul. Kamu bisa langsung hubungi via WhatsApp untuk tanya stok gudang atau request barang copotan tertentu!",
+                      "Kalau barang yang kamu cari belum ada di etalase, bisa jadi unit motor bahan baru masuk dan lagi proses pembongkaran di toko Kota Bekasi. Kamu bisa langsung hubungi WhatsApp (+6289523962060) untuk tanya stok gudang atau request barang copotan tertentu!",
             'suggested_products' => $this->getFeaturedProducts(2),
             'quick_replies' => [
                 'Chat WhatsApp PEPSO PARTS',
                 'Cek Stok Blok Seher',
                 'Cek Stok Knalpot',
-                'Lokasi Bengkel Sentul'
+                'Lokasi Toko Bekasi'
             ],
             'fallback_to_whatsapp' => true
         ];

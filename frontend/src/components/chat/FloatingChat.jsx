@@ -12,7 +12,7 @@ import {
   ChevronDown,
   ArrowUp,
 } from 'lucide-react';
-import { aiChat } from '../../api/endpoints';
+import { aiChat, getPublicSettings, getCachedPublicSettings } from '../../api/endpoints';
 import { useMotor } from '../../context/MotorContext';
 import { formatRupiah } from '../../utils/format';
 
@@ -40,7 +40,20 @@ export default function FloatingChat() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [showMotorMenu, setShowMotorMenu] = useState(false);
+  const [whatsappNumber, setWhatsappNumber] = useState(() => {
+    const cached = getCachedPublicSettings()?.whatsapp_number;
+    return (cached && cached.replace(/\D/g, '')) || '6289523962060';
+  });
   const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    getPublicSettings()
+      .then((res) => {
+        const wa = res?.data?.whatsapp_number?.replace(/\D/g, '');
+        if (wa) setWhatsappNumber(wa);
+      })
+      .catch(() => {});
+  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -221,7 +234,11 @@ export default function FloatingChat() {
           </div>
 
           {/* Message Thread */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-neutral-100/40 text-xs">
+          <div
+            data-lenis-prevent
+            data-lenis-prevent-wheel
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4 bg-neutral-100/40 text-xs"
+          >
             {messages.map((msg) => {
               const isUser = msg.role === 'user';
               return (
@@ -306,7 +323,7 @@ export default function FloatingChat() {
                     {!isUser && msg.fallback_to_whatsapp && (
                       <div className="pt-1">
                         <a
-                          href="https://wa.me/6281289892024?text=Halo%20PEPSO%20PARTS%2C%20saya%20mau%20konsultasi%20part%20Ninja%202T"
+                          href={`https://wa.me/${whatsappNumber}?text=Halo%20PEPSO%20PARTS%2C%20saya%20mau%20konsultasi%20part%20Ninja%202T`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#25D366] hover:bg-[#1EBE5D] text-white text-[11px] font-bold rounded-full transition-colors shadow-xs"
