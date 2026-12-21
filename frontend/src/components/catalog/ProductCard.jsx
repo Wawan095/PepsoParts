@@ -105,7 +105,7 @@ export default function ProductCard({ product, myMotorSlug, index = 0 }) {
       className={`group relative flex flex-col bg-white border hover:border-brand transition-colors duration-150 overflow-hidden rounded-sm will-change-transform ${motorCompatClass || 'border-neutral-200'}`}
     >
       {/* Gambar Produk */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-muted-bg">
+      <div className="relative aspect-square sm:aspect-[4/3] overflow-hidden bg-muted-bg">
         {primaryImage ? (
           <img
             src={primaryImage}
@@ -123,7 +123,7 @@ export default function ProductCard({ product, myMotorSlug, index = 0 }) {
         {/* Tanda Habis / Terjual: lingkaran gelap di tengah foto */}
         {!isAvailable && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-black/70 flex items-center justify-center px-2 text-center text-white font-display font-bold text-sm sm:text-base leading-tight">
+            <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-black/70 flex items-center justify-center px-2 text-center text-white font-display font-bold text-xs sm:text-base leading-tight">
               {product.status === 'unavailable' && product.stock > 0 ? 'Tidak Tersedia' : 'Habis'}
             </div>
           </div>
@@ -131,33 +131,33 @@ export default function ProductCard({ product, myMotorSlug, index = 0 }) {
 
         {/* Badge Ketersediaan - Kiri Atas (disembunyikan bila sudah ada tanda Habis) */}
         {isAvailable && (
-          <div className="absolute top-2 left-2">
+          <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2">
             <StatusBadge status={product.status} stock={product.stock} />
           </div>
         )}
 
         {/* Badge Kategori - Kanan Atas */}
-        <div className="absolute top-2 right-2">
+        <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 hidden sm:block">
           <Badge variant="brandLight" size="sm">{product.category_name}</Badge>
         </div>
       </div>
 
       {/* Info Produk */}
-      <div className="p-3 flex flex-col gap-1.5 flex-1">
+      <div className="p-2.5 sm:p-3 flex flex-col gap-1 sm:gap-1.5 flex-1">
         {/* Tipe Motor */}
         {product.motor_types_text && (
-          <div className="text-[10px] text-muted-text font-semibold uppercase tracking-wider truncate">
+          <div className="text-[9px] sm:text-[10px] text-muted-text font-semibold uppercase tracking-wider truncate">
             {product.motor_types_text}
           </div>
         )}
 
         {/* Nama Produk */}
-        <div className="font-bold text-sm text-ink leading-tight line-clamp-2">
+        <div className="font-bold text-xs sm:text-sm text-ink leading-snug sm:leading-tight line-clamp-2 min-h-[2rem] sm:min-h-0">
           {product.name}
         </div>
 
         {/* Kode Produk - Brand Orange */}
-        <div className="text-xs font-bold font-display uppercase tracking-wider text-brand">
+        <div className="text-[11px] sm:text-xs font-bold font-display uppercase tracking-wider text-brand">
           {product.code}
         </div>
 
@@ -165,10 +165,10 @@ export default function ProductCard({ product, myMotorSlug, index = 0 }) {
         <GradeBadge grade={product.condition_grade} percent={product.condition_percent} />
 
         {/* Harga & Aksi */}
-        <div className="mt-auto pt-2 border-t border-neutral-100 flex items-center justify-between gap-2">
-          <div className="font-display font-extrabold text-base text-ink">
+        <div className="mt-auto pt-2 border-t border-neutral-100 flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="font-display font-extrabold text-sm sm:text-base text-ink leading-tight">
             {(product.variant_count || 0) > 1 && (
-              <span className="block text-[10px] font-bold text-muted-text uppercase leading-none">Mulai dari</span>
+              <span className="block text-[9px] sm:text-[10px] font-bold text-muted-text uppercase leading-none">Mulai dari</span>
             )}
             {formatRupiah(product.price)}
           </div>
@@ -176,14 +176,14 @@ export default function ProductCard({ product, myMotorSlug, index = 0 }) {
           {isAvailable ? (
             <button
               onClick={handleAddToCart}
-              className="flex items-center gap-1 px-2.5 py-1.5 bg-brand text-white text-xs font-bold font-display uppercase rounded-sm hover:bg-brand-dark transition-colors min-h-[36px]"
+              className="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 bg-brand text-white text-[11px] sm:text-xs font-bold font-display uppercase rounded-sm hover:bg-brand-dark transition-colors min-h-[30px] sm:min-h-[36px] flex-shrink-0"
               aria-label="Tambah ke keranjang"
             >
-              <ShoppingCart className="w-3.5 h-3.5" />
+              <ShoppingCart className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
               <span>{(product.variant_count || 0) > 1 ? 'Pilih' : 'Pesan'}</span>
             </button>
           ) : (
-            <span className="text-xs text-muted-text font-display font-bold uppercase">
+            <span className="text-[10px] sm:text-xs text-muted-text font-display font-bold uppercase">
               {product.status === 'sold' ? 'Terjual' : 'N/A'}
             </span>
           )}

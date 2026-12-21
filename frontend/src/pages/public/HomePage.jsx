@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, SlidersHorizontal, X, RefreshCw, Sparkles, Bot, ArrowRight } from 'lucide-react';
+import { Search, SlidersHorizontal, RefreshCw, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import ProductCard from '../../components/catalog/ProductCard';
 import FilterSheet from '../../components/catalog/FilterSheet';
 import { ProductCardSkeleton } from '../../components/ui/Skeleton';
@@ -34,6 +34,7 @@ export default function HomePage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [showSoldMobile, setShowSoldMobile] = useState(false);
 
   const debouncedQuery = useDebounce(query, 300);
   const isFirstRender = useRef(true);
@@ -77,7 +78,7 @@ export default function HomePage() {
         availability: filters.availability,
         sort:         filters.sort,
         page:         currentPage,
-        per_page:     12,
+        per_page:     48,
       };
       const res = await getProducts(params);
       const data = res?.data || [];
@@ -116,6 +117,9 @@ export default function HomePage() {
   };
 
   const hasMore = products.length < total;
+  const availableProducts = products.filter((p) => p.status === 'available' && Number(p.stock) > 0);
+  const outOfStockProducts = products.filter((p) => !(p.status === 'available' && Number(p.stock) > 0));
+  const forceShowOutOfStock = filters.availability === 'sold';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
@@ -194,7 +198,7 @@ export default function HomePage() {
 
       {/* Grid Produk */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <ProductCardSkeleton key={i} />
           ))}
@@ -227,16 +231,75 @@ export default function HomePage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {products.map((product, idx) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                myMotorSlug={selectedMotor?.slug}
-                index={idx}
-              />
-            ))}
-          </div>
+          {/* Produk Tersedia */}
+          {availableProducts.length > 0 && (
+            <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
+              {availableProducts.map((product, idx) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  myMotorSlug={selectedMotor?.slug}
+                  index={idx}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Produk Habis / Terjual (terpisah) */}
+          {outOfStockProducts.length > 0 && (
+            <div className={availableProducts.length > 0 ? 'mt-8 sm:mt-10' : ''}>
+              {/* Tombol Toggle di Handphone (disembunyikan default kecuali filter Habis aktif) */}
+              {!forceShowOutOfStock && availableProducts.length > 0 && (
+                <div className="md:hidden flex justify-center mb-5">
+                  <button
+                    type="button"
+                    onClick={() => setShowSoldMobile((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-semibold text-neutral-600 hover:text-ink bg-white border border-neutral-200 hover:border-neutral-300 rounded-full shadow-2xs transition-colors"
+                  >
+                    <span>
+                      {showSoldMobile
+                        ? `Sembunyikan produk habis (${outOfStockProducts.length})`
+                        : `Lihat produk habis (${outOfStockProducts.length})`}
+                    </span>
+                    {showSoldMobile ? (
+                      <ChevronUp className="w-4 h-4" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              )}
+
+              <div
+                className={
+                  forceShowOutOfStock || availableProducts.length === 0 || showSoldMobile
+                    ? 'block'
+                    : 'hidden md:block'
+                }
+              >
+                <div className="flex items-center gap-3 mb-3 sm:mb-4">
+                  <h2 className="font-display text-sm sm:text-base font-bold uppercase tracking-widest text-muted-text">
+                    HABIS
+                  </h2>
+                  <span className="text-xs font-mono text-muted-text">
+                    ({outOfStockProducts.length})
+                  </span>
+                  <div className="flex-1 h-px bg-neutral-200" />
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
+                  {outOfStockProducts.map((product, idx) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      myMotorSlug={selectedMotor?.slug}
+                      index={idx}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Muat Lebih Banyak */}
           {hasMore && (
