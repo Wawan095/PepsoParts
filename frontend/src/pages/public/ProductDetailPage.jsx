@@ -615,13 +615,13 @@ export default function ProductDetailPage() {
       {/* Lightbox */}
       {lightboxOpen && activeImage?.path && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/90 flex items-center justify-center p-4"
           onClick={() => setLightboxOpen(false)}
         >
           <img
             src={activeImage.path}
             alt={product.name}
-            className="max-w-full max-h-full object-contain"
+            className="max-w-full max-h-[85vh] object-contain select-none"
             onClick={(e) => e.stopPropagation()}
           />
           <button
