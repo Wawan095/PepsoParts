@@ -539,7 +539,7 @@ export default function ProductDetailPage() {
           <h2 className="text-xl font-display font-extrabold uppercase text-ink mb-4">
             Produk Terkait
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
             {related.map((p) => (
               <ProductCard key={p.id} product={p} myMotorSlug={selectedMotor?.slug} />
             ))}
