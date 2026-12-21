@@ -100,8 +100,8 @@ export default function LandingPage() {
     <div className="bg-white text-ink">
       {/* Hero Section dengan Background Slideshow Motor Ninja 2-Tak */}
       <section className="relative bg-neutral-950 text-white border-b border-neutral-800 overflow-hidden">
-        {/* Background Slideshow Layer */}
-        <div className="absolute inset-0 z-0">
+        {/* Background Slideshow Layer (Tablet & Desktop) */}
+        <div className="hidden md:block absolute inset-0 z-0">
           {HERO_MOTOR_IMAGES.map((img, idx) => {
             const isActive = idx === heroIndex;
             return (
@@ -120,7 +120,25 @@ export default function LandingPage() {
           <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-neutral-950/30" />
         </div>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
+        {/* Slideshow Utuh Tanpa Terpotong untuk Semua Ukuran HP */}
+        <div className="md:hidden relative w-full aspect-[16/10] bg-neutral-950 overflow-hidden">
+          {HERO_MOTOR_IMAGES.map((img, idx) => {
+            const isActive = idx === heroIndex;
+            return (
+              <img
+                key={`mobile-${img.src}`}
+                src={img.src}
+                alt={img.label}
+                className={`absolute inset-0 w-full h-full object-contain object-center transition-all duration-1000 ease-in-out ${
+                  isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
+                }`}
+              />
+            );
+          })}
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-neutral-950 to-transparent pointer-events-none" />
+        </div>
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-12 md:py-24">
           <div className="max-w-2xl space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1 bg-brand/20 border border-brand/50 rounded-sm text-brand text-xs font-display font-bold uppercase tracking-widest backdrop-blur-xs">
               <Sparkles className="w-3.5 h-3.5" />
