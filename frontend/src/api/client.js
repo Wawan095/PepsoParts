@@ -1,4 +1,5 @@
 let csrfToken = '';
+const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export function setCsrfToken(token) {
   csrfToken = token || '';
@@ -9,7 +10,8 @@ export function getCsrfToken() {
 }
 
 export async function apiRequest(endpoint, options = {}) {
-  const url = endpoint.startsWith('http') ? endpoint : `/api${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const path = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE_URL}${path}`;
 
   const headers = {
     Accept: 'application/json',
@@ -56,7 +58,7 @@ export async function apiRequest(endpoint, options = {}) {
       err.status = response.status;
       err.code = json?.error?.code || 'UNKNOWN_ERROR';
       err.fields = json?.error?.fields || {};
-      
+
       // Handle 401 Unauthorized for admin
       if (response.status === 401 && endpoint.includes('/admin') && !endpoint.includes('/admin/login')) {
         window.dispatchEvent(new CustomEvent('pepso:unauthorized'));
@@ -86,4 +88,3 @@ export const api = {
 };
 
 export default api;
-
