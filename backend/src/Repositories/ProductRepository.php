@@ -32,7 +32,7 @@ class ProductRepository
             p.sold_at, p.created_at, p.updated_at,
             (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count,
             c.name AS category_name, c.slug AS category_slug, c.code AS category_code,
-            pi.path AS primary_image_path, pi.thumb_path AS primary_thumb_path,
+            ANY_VALUE(pi.path) AS primary_image_path, ANY_VALUE(pi.thumb_path) AS primary_thumb_path,
             GROUP_CONCAT(DISTINCT mt.name ORDER BY pmt.is_primary DESC SEPARATOR ', ') AS motor_types_text,
             GROUP_CONCAT(DISTINCT mt.slug ORDER BY pmt.is_primary DESC SEPARATOR ',') AS motor_type_slugs
         FROM products p
@@ -151,7 +151,7 @@ class ProductRepository
             p.price, p.stock, p.status, p.compat_notes, p.created_at,
             (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count,
             c.name AS category_name, c.slug AS category_slug, c.code AS category_code,
-            pi.path AS primary_image_path, pi.thumb_path AS primary_thumb_path,
+            ANY_VALUE(pi.path) AS primary_image_path, ANY_VALUE(pi.thumb_path) AS primary_thumb_path,
             GROUP_CONCAT(DISTINCT mt.name ORDER BY pmt.is_primary DESC SEPARATOR ', ') AS motor_types_text,
             GROUP_CONCAT(DISTINCT mt.slug ORDER BY pmt.is_primary DESC SEPARATOR ',') AS motor_type_slugs
             FROM products p
@@ -393,7 +393,7 @@ class ProductRepository
             p.id, p.code, p.slug, p.name, p.category_id, p.price, p.stock, p.status,
             p.condition_grade, p.condition_percent, p.condition_note, p.compat_notes,
             c.name AS category_name, c.slug AS category_slug, c.code AS category_code,
-            pi.path AS primary_image_path, pi.thumb_path AS primary_thumb_path,
+            ANY_VALUE(pi.path) AS primary_image_path, ANY_VALUE(pi.thumb_path) AS primary_thumb_path,
             GROUP_CONCAT(DISTINCT mt.name SEPARATOR ', ') AS motor_types_text,
             GROUP_CONCAT(DISTINCT mt.slug SEPARATOR ',') AS motor_type_slugs
             FROM products p
@@ -684,4 +684,3 @@ class ProductRepository
         return $stmt->fetch() ?: ['total' => 0, 'available' => 0, 'sold' => 0, 'unavailable' => 0];
     }
 }
-
