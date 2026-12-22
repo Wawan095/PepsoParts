@@ -366,15 +366,41 @@ export default function ProductFormPage() {
                 onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
                 error={errors.stock}
               />
-              <Input
-                label="Berat (gram)"
-                type="number"
-                min="100"
-                step="50"
-                placeholder="500"
-                value={formData.weight_grams}
-                onChange={(e) => setFormData({ ...formData, weight_grams: e.target.value })}
-              />
+              <div className="mt-3">
+                <Input
+                  label="Berat (gram)"
+                  type="number"
+                  min="100"
+                  step="50"
+                  placeholder="500"
+                  value={formData.weight_grams}
+                  onChange={(e) => setFormData({ ...formData, weight_grams: e.target.value })}
+                />
+                <div className="flex flex-wrap gap-1.5 mt-1.5">
+                  {[
+                    { label: 'Ringan (250g)', value: '250' },
+                    { label: 'Sedang (500g)', value: '500' },
+                    { label: 'Berat (1.5kg)', value: '1500' },
+                    { label: 'Ekstra Berat (3.5kg)', value: '3500' },
+                  ].map((preset) => {
+                    const active = String(formData.weight_grams) === preset.value;
+                    return (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, weight_grams: preset.value })}
+                        className={`px-2 py-1 text-[11px] font-medium rounded-sm border transition-colors ${
+                          active
+                            ? 'bg-brand text-white border-brand'
+                            : 'bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-brand hover:text-brand'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             <div>
