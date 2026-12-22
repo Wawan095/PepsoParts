@@ -396,7 +396,7 @@ export default function CheckoutPage() {
                 required
               />
               <p className="text-[11px] text-muted-text mt-1">
-                Admin akan menghubungi nomor ini untuk konfirmasi stok, ongkos kirim, dan metode pembayaran.
+                Digunakan untuk notifikasi pengiriman dan konfirmasi pesanan.
               </p>
             </div>
 

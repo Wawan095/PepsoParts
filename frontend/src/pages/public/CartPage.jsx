@@ -173,7 +173,7 @@ export default function CartPage() {
               </div>
               <div className="flex justify-between text-muted-text text-xs italic">
                 <span>Ongkos Kirim</span>
-                <span>Dihitung admin via WhatsApp</span>
+                <span>Dihitung di halaman checkout</span>
               </div>
             </div>
 
@@ -196,7 +196,7 @@ export default function CartPage() {
 
             <div className="mt-4 p-3 bg-white border border-neutral-200 rounded-sm text-xs text-muted-text leading-relaxed">
               <p className="font-bold text-ink mb-1">🛵 Informasi Pemesanan</p>
-              Setelah mengisi form checkout, pesananmu akan diteruskan langsung ke WhatsApp owner PEPSO PARTS untuk konfirmasi ketersediaan & ongkir.
+              Ongkos kirim dan pilihan kurir akan dihitung otomatis di halaman checkout berdasarkan tujuan pengiriman.
             </div>
           </div>
         </div>
