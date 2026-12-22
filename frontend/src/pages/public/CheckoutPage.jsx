@@ -432,7 +432,7 @@ export default function CheckoutPage() {
                 <label className="block text-xs font-bold uppercase tracking-wider text-ink">
                   <span className="inline-flex items-center gap-1.5">
                     <Truck className="w-3.5 h-3.5 text-brand" />
-                    Tujuan &amp; Kurir Pengiriman (RajaOngkir) *
+                    Tujuan &amp; Kurir Pengiriman *
                   </span>
                 </label>
 

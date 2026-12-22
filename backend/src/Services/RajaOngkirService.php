@@ -358,8 +358,11 @@ class RajaOngkirService
         if ($etd === '' && is_array($row['cost'] ?? null) && isset($row['cost'][0]['etd'])) {
             $etd = trim((string)$row['cost'][0]['etd']);
         }
-        if ($etd !== '' && stripos($etd, 'hari') === false && stripos($etd, 'jam') === false) {
-            $etd .= ' hari';
+        if ($etd !== '') {
+            $etd = preg_replace('/\bdays?\b/i', 'hari', $etd);
+            if (stripos($etd, 'hari') === false && stripos($etd, 'jam') === false) {
+                $etd .= ' hari';
+            }
         }
 
         $safeService = preg_replace('/[^a-z0-9_-]+/', '-', strtolower($service)) ?: 'std';
