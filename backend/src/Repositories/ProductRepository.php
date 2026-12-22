@@ -28,7 +28,7 @@ class ProductRepository
         SELECT
             p.id, p.code, p.slug, p.name, p.category_id,
             p.condition_grade, p.condition_percent, p.condition_note,
-            p.price, p.stock, p.status, p.compat_notes,
+            p.price, p.stock, p.weight_grams, p.status, p.compat_notes,
             p.sold_at, p.created_at, p.updated_at,
             (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count,
             c.name AS category_name, c.slug AS category_slug, c.code AS category_code,
@@ -148,7 +148,7 @@ class ProductRepository
         $sql = "SELECT
             p.id, p.code, p.slug, p.name, p.category_id,
             p.condition_grade, p.condition_percent, p.condition_note,
-            p.price, p.stock, p.status, p.compat_notes, p.created_at,
+            p.price, p.stock, p.weight_grams, p.status, p.compat_notes, p.created_at,
             (SELECT COUNT(*) FROM product_variants pv WHERE pv.product_id = p.id) AS variant_count,
             c.name AS category_name, c.slug AS category_slug, c.code AS category_code,
             ANY_VALUE(pi.path) AS primary_image_path, ANY_VALUE(pi.thumb_path) AS primary_thumb_path,
@@ -430,10 +430,10 @@ class ProductRepository
     {
         $stmt = $this->db->prepare(
             'INSERT INTO products (code, slug, name, category_id, description,
-             condition_grade, condition_percent, condition_note, price, stock, status,
+             condition_grade, condition_percent, condition_note, price, stock, weight_grams, status,
              compat_notes, created_at, updated_at)
              VALUES (:code, :slug, :name, :category_id, :description,
-             :condition_grade, :condition_percent, :condition_note, :price, :stock, :status,
+             :condition_grade, :condition_percent, :condition_note, :price, :stock, :weight_grams, :status,
              :compat_notes, NOW(), NOW())'
         );
         $stmt->execute([
@@ -447,6 +447,7 @@ class ProductRepository
             'condition_note'   => $data['condition_note'] ?? null,
             'price'            => (int)$data['price'],
             'stock'            => (int)($data['stock'] ?? 1),
+            'weight_grams'     => max(100, (int)($data['weight_grams'] ?? 500)),
             'status'           => $data['status'] ?? 'available',
             'compat_notes'     => $data['compat_notes'] ?? null,
         ]);
@@ -462,7 +463,7 @@ class ProductRepository
             'UPDATE products SET code = :code, name = :name, category_id = :category_id,
              description = :description, condition_grade = :condition_grade,
              condition_percent = :condition_percent, condition_note = :condition_note,
-             price = :price, stock = :stock, status = :status, compat_notes = :compat_notes,
+             price = :price, stock = :stock, weight_grams = :weight_grams, status = :status, compat_notes = :compat_notes,
              updated_at = NOW()
              WHERE id = :id AND deleted_at IS NULL'
         );
@@ -656,6 +657,7 @@ class ProductRepository
             'condition_note'   => $row['condition_note'] ?? null,
             'price'            => (int)$row['price'],
             'stock'            => (int)$row['stock'],
+            'weight_grams'     => max(100, (int)($row['weight_grams'] ?? 500)),
             'status'           => $row['status'],
             'variant_count'    => (int)($row['variant_count'] ?? 0),
             'compat_notes'     => $row['compat_notes'] ?? null,

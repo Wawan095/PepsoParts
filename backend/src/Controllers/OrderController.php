@@ -8,16 +8,20 @@ use Pepso\Core\Request;
 use Pepso\Core\Response;
 use Pepso\Core\Session;
 use Pepso\Repositories\OrderRepository;
+use Pepso\Repositories\ProductRepository;
 use Pepso\Repositories\SettingsRepository;
+use Pepso\Services\RajaOngkirService;
 
 class OrderController
 {
-    private OrderRepository   $orders;
+    private OrderRepository    $orders;
+    private ProductRepository  $products;
     private SettingsRepository $settings;
 
     public function __construct()
     {
         $this->orders   = new OrderRepository();
+        $this->products = new ProductRepository();
         $this->settings = new SettingsRepository();
     }
 
@@ -171,17 +175,51 @@ class OrderController
         $customerId = ($sessionCustId && is_numeric($sessionCustId)) ? (int)$sessionCustId : null;
 
         // Validasi pilihan ongkos kirim di sisi server (anti manipulasi harga)
-        $shippingOptions = $this->settings->getShippingOptions(true);
         $requestedShipCode = trim((string)($body['shipping_option_code'] ?? ''));
-        $selectedShipping = null;
-        foreach ($shippingOptions as $opt) {
-            if ($opt['code'] === $requestedShipCode) {
-                $selectedShipping = $opt;
-                break;
+        $shippingMethodName = 'Pengiriman Standar';
+        $shippingCost = 0.0;
+
+        if (str_starts_with($requestedShipCode, 'rajaongkir:')) {
+            $rajaOngkir = new RajaOngkirService();
+            $destId = (int)($body['shipping_destination_id'] ?? 0);
+            $weightedItems = [];
+            foreach ($items as $item) {
+                $pid = (int)($item['product_id'] ?? 0);
+                $qty = max(1, (int)($item['quantity'] ?? 1));
+                $w = 500;
+                if ($pid > 0) {
+                    $prod = $this->products->findById($pid, true);
+                    if ($prod && isset($prod['weight_grams']) && (int)$prod['weight_grams'] > 0) {
+                        $w = (int)$prod['weight_grams'];
+                    }
+                }
+                $weightedItems[] = ['qty' => $qty, 'weight_grams' => $w];
             }
-        }
-        if ($selectedShipping === null && !empty($shippingOptions)) {
-            $selectedShipping = $shippingOptions[0];
+            $totalWeight = $rajaOngkir->calculateOrderWeightGrams($weightedItems);
+            $resolved = $rajaOngkir->resolveShippingOption($requestedShipCode, $destId, $totalWeight);
+            if ($resolved === null) {
+                $res->json([
+                    'success' => false,
+                    'message' => 'Opsi pengiriman tidak valid atau tidak tersedia untuk tujuan tersebut. Silakan pilih ulang kurir.',
+                ], 422);
+                return;
+            }
+            $shippingMethodName = (string)$resolved['label'];
+            $shippingCost = (float)$resolved['cost'];
+        } else {
+            $shippingOptions = $this->settings->getShippingOptions(true);
+            $selectedShipping = null;
+            foreach ($shippingOptions as $opt) {
+                if ($opt['code'] === $requestedShipCode) {
+                    $selectedShipping = $opt;
+                    break;
+                }
+            }
+            if ($selectedShipping === null && !empty($shippingOptions)) {
+                $selectedShipping = $shippingOptions[0];
+            }
+            $shippingMethodName = $selectedShipping['name'] ?? 'Pengiriman Standar';
+            $shippingCost = (float)($selectedShipping['cost'] ?? 0);
         }
 
         try {
@@ -191,8 +229,8 @@ class OrderController
                 'customer_whatsapp'  => $wa,
                 'customer_address'   => $addr,
                 'customer_note'      => $note,
-                'shipping_method'    => $selectedShipping['name'] ?? 'Pengiriman Standar',
-                'shipping_cost'      => (float)($selectedShipping['cost'] ?? 0),
+                'shipping_method'    => $shippingMethodName,
+                'shipping_cost'      => $shippingCost,
                 'items'              => $items,
             ]);
 

@@ -27,6 +27,10 @@ export const getPublicSettings = (force = false) => {
   return publicSettingsPromise;
 };
 
+export const searchShippingDestinations = (search) =>
+  api.get('/shipping/destinations?search=' + encodeURIComponent(search));
+export const calculateShippingCost = (data) => api.post('/shipping/cost', data);
+
 // ── Master Data ───────────────────────────────────────────────
 export const getCategories  = () => api.get('/categories');
 export const getMotorTypes  = () => api.get('/motor-types');

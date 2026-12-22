@@ -1,9 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, ShoppingBag, Truck } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ShieldCheck, AlertCircle, ShoppingBag, Truck, MapPin, Search, Loader2 } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
-import { createOrder, validateCart, getPaymentConfig, payOrder, getPublicSettings } from '../../api/endpoints';
+import {
+  createOrder,
+  validateCart,
+  getPaymentConfig,
+  payOrder,
+  getPublicSettings,
+  searchShippingDestinations,
+  calculateShippingCost,
+} from '../../api/endpoints';
 import { loadSnapScript } from '../../utils/midtrans';
 import { formatRupiah } from '../../utils/format';
 import Button from '../../components/ui/Button';
@@ -32,6 +40,14 @@ export default function CheckoutPage() {
   const [paymentConfig, setPaymentConfig] = useState(null);
   const [shippingOptions, setShippingOptions] = useState([]);
   const [selectedShippingCode, setSelectedShippingCode] = useState('');
+  const [rajaOngkirEnabled, setRajaOngkirEnabled] = useState(false);
+  const [destQuery, setDestQuery] = useState('');
+  const [destResults, setDestResults] = useState([]);
+  const [destSearching, setDestSearching] = useState(false);
+  const [selectedDest, setSelectedDest] = useState(null);
+  const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingWeightGrams, setShippingWeightGrams] = useState(0);
+  const [shippingError, setShippingError] = useState('');
 
   useEffect(() => {
     getPaymentConfig()
@@ -39,14 +55,67 @@ export default function CheckoutPage() {
       .catch(() => {});
     getPublicSettings()
       .then((res) => {
-        const opts = res?.data?.shipping_options || res?.data?.data?.shipping_options || [];
-        if (Array.isArray(opts) && opts.length > 0) {
-          setShippingOptions(opts);
-          setSelectedShippingCode((prev) => prev || opts[0].code);
+        const pub = res?.data?.data || res?.data || {};
+        const roEnabled = Boolean(pub.rajaongkir_enabled);
+        setRajaOngkirEnabled(roEnabled);
+        if (!roEnabled) {
+          const opts = pub.shipping_options || [];
+          if (Array.isArray(opts) && opts.length > 0) {
+            setShippingOptions(opts);
+            setSelectedShippingCode((prev) => prev || opts[0].code);
+          }
         }
       })
       .catch(() => {});
   }, []);
+
+  // Pencarian tujuan RajaOngkir dengan debounce
+  useEffect(() => {
+    if (!rajaOngkirEnabled) return;
+    const q = destQuery.trim();
+    if (q.length < 2 || (selectedDest && q === selectedDest.label)) {
+      setDestResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDestSearching(true);
+      searchShippingDestinations(q)
+        .then((res) => {
+          const list = res?.data?.items || res?.data?.data?.items || [];
+          setDestResults(Array.isArray(list) ? list : []);
+        })
+        .catch(() => setDestResults([]))
+        .finally(() => setDestSearching(false));
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [destQuery, rajaOngkirEnabled, selectedDest]);
+
+  // Hitung ongkos kirim RajaOngkir saat tujuan atau isi keranjang berubah
+  useEffect(() => {
+    if (!rajaOngkirEnabled || !selectedDest || items.length === 0) return;
+    setShippingLoading(true);
+    setShippingError('');
+    calculateShippingCost({
+      destination_id: selectedDest.id,
+      items: items.map((i) => ({ product_id: i.id, qty: i.quantity })),
+    })
+      .then((res) => {
+        const data = res?.data?.data || res?.data || {};
+        const opts = Array.isArray(data.options) ? data.options : [];
+        setShippingWeightGrams(Number(data.weight_grams || 0));
+        setShippingOptions(opts);
+        if (opts.length > 0) {
+          setSelectedShippingCode(opts[0].code);
+        }
+        if (data.ok === false && data.error) {
+          setShippingError(data.error);
+        }
+      })
+      .catch((err) => {
+        setShippingError(err?.message || 'Gagal menghitung ongkos kirim.');
+      })
+      .finally(() => setShippingLoading(false));
+  }, [rajaOngkirEnabled, selectedDest, items]);
 
   const selectedShipping = shippingOptions.find((o) => o.code === selectedShippingCode) || null;
   const shippingCost = selectedShipping ? Number(selectedShipping.cost || 0) : 0;
@@ -149,6 +218,9 @@ export default function CheckoutPage() {
     if (!formData.customer_address.trim()) {
       errors.customer_address = 'Alamat pengiriman wajib diisi lengkap.';
     }
+    if (rajaOngkirEnabled && selectedShippingCode !== 'rajaongkir:pickup' && !selectedDest) {
+      errors.shipping_destination = 'Pilih kota/kecamatan tujuan pengiriman terlebih dahulu.';
+    }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -179,6 +251,7 @@ export default function CheckoutPage() {
         customer_address: formData.customer_address.trim(),
         customer_note: formData.customer_note.trim(),
         shipping_option_code: selectedShippingCode,
+        shipping_destination_id: selectedDest ? selectedDest.id : null,
         website: formData.website, // Honeypot
         items: Array.from(itemMap.values()),
       };
@@ -354,50 +427,171 @@ export default function CheckoutPage() {
             </div>
 
             {/* Layanan / Zona Pengiriman */}
-            {shippingOptions.length > 0 && (
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-2">
+            {rajaOngkirEnabled ? (
+              <div className="space-y-3">
+                <label className="block text-xs font-bold uppercase tracking-wider text-ink">
                   <span className="inline-flex items-center gap-1.5">
                     <Truck className="w-3.5 h-3.5 text-brand" />
-                    Pilih Layanan / Zona Ongkos Kirim *
+                    Tujuan &amp; Kurir Pengiriman (RajaOngkir) *
                   </span>
                 </label>
-                <div className="space-y-2">
-                  {shippingOptions.map((opt) => {
-                    const checked = selectedShippingCode === opt.code;
-                    return (
-                      <label
-                        key={opt.code}
-                        className={`flex items-center justify-between gap-3 p-3 border rounded-sm cursor-pointer transition-colors ${
-                          checked
-                            ? 'border-brand bg-brand-light/40'
-                            : 'border-neutral-200 hover:border-neutral-300 bg-white'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <input
-                            type="radio"
-                            name="shipping_option_code"
-                            value={opt.code}
-                            checked={checked}
-                            onChange={() => setSelectedShippingCode(opt.code)}
-                            className="accent-brand"
-                          />
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-ink">{opt.name}</p>
-                            {opt.estimate && (
-                              <p className="text-[11px] text-muted-text">Estimasi: {opt.estimate}</p>
-                            )}
-                          </div>
-                        </div>
-                        <span className="font-mono text-xs font-bold text-ink whitespace-nowrap">
-                          {Number(opt.cost) === 0 ? 'Gratis' : formatRupiah(opt.cost)}
-                        </span>
-                      </label>
-                    );
-                  })}
+
+                <div className="relative">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-muted-text absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={destQuery}
+                      onChange={(e) => {
+                        setDestQuery(e.target.value);
+                        if (selectedDest && e.target.value !== selectedDest.label) {
+                          setSelectedDest(null);
+                          setShippingOptions([]);
+                          setSelectedShippingCode('');
+                        }
+                      }}
+                      placeholder="Ketik kecamatan / kota tujuan (mis: Bandung, Surabaya, Bekasi)..."
+                      className="w-full pl-9 pr-9 py-2.5 text-xs bg-white border border-neutral-300 rounded-sm focus:outline-none focus:border-brand"
+                    />
+                    {destSearching && (
+                      <Loader2 className="w-4 h-4 text-brand animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
+                    )}
+                  </div>
+
+                  {destResults.length > 0 && (
+                    <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-sm shadow-lg max-h-56 overflow-y-auto">
+                      {destResults.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedDest(d);
+                            setDestQuery(d.label);
+                            setDestResults([]);
+                            setFieldErrors((prev) => ({ ...prev, shipping_destination: null }));
+                          }}
+                          className="w-full text-left px-3 py-2 text-xs hover:bg-brand-light/40 border-b border-neutral-100 last:border-b-0 flex items-start gap-2"
+                        >
+                          <MapPin className="w-3.5 h-3.5 text-brand shrink-0 mt-0.5" />
+                          <span className="text-ink">{d.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
+
+                {fieldErrors.shipping_destination && (
+                  <p className="text-xs text-red-600">{fieldErrors.shipping_destination}</p>
+                )}
+
+                {selectedDest && (
+                  <div className="text-[11px] text-muted-text flex items-center justify-between bg-neutral-50 px-3 py-1.5 rounded-sm border border-neutral-200">
+                    <span>Dikirim dari <strong>Kota Bekasi</strong> → <strong>{selectedDest.label}</strong></span>
+                    {shippingWeightGrams > 0 && (
+                      <span className="font-mono">Berat: {(shippingWeightGrams / 1000).toFixed(2)} kg</span>
+                    )}
+                  </div>
+                )}
+
+                {shippingLoading && (
+                  <div className="flex items-center gap-2 text-xs text-muted-text py-2">
+                    <Loader2 className="w-4 h-4 animate-spin text-brand" />
+                    <span>Menghitung tarif kurir JNE, J&amp;T, SiCepat, POS, TIKI...</span>
+                  </div>
+                )}
+
+                {shippingError && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 rounded-sm">
+                    {shippingError}
+                  </p>
+                )}
+
+                {!shippingLoading && shippingOptions.length > 0 && (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {shippingOptions.map((opt) => {
+                      const checked = selectedShippingCode === opt.code;
+                      const displayName = opt.label || opt.name;
+                      const displayEst = opt.etd || opt.estimate;
+                      return (
+                        <label
+                          key={opt.code}
+                          className={`flex items-center justify-between gap-3 p-3 border rounded-sm cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-brand bg-brand-light/40'
+                              : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <input
+                              type="radio"
+                              name="shipping_option_code"
+                              value={opt.code}
+                              checked={checked}
+                              onChange={() => setSelectedShippingCode(opt.code)}
+                              className="accent-brand"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-ink">{displayName}</p>
+                              {displayEst && (
+                                <p className="text-[11px] text-muted-text">Estimasi: {displayEst}</p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="font-mono text-xs font-bold text-ink whitespace-nowrap">
+                            {Number(opt.cost) === 0 ? 'Gratis' : formatRupiah(opt.cost)}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
+            ) : (
+              shippingOptions.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-ink mb-2">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-brand" />
+                      Pilih Layanan / Zona Ongkos Kirim *
+                    </span>
+                  </label>
+                  <div className="space-y-2">
+                    {shippingOptions.map((opt) => {
+                      const checked = selectedShippingCode === opt.code;
+                      return (
+                        <label
+                          key={opt.code}
+                          className={`flex items-center justify-between gap-3 p-3 border rounded-sm cursor-pointer transition-colors ${
+                            checked
+                              ? 'border-brand bg-brand-light/40'
+                              : 'border-neutral-200 hover:border-neutral-300 bg-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <input
+                              type="radio"
+                              name="shipping_option_code"
+                              value={opt.code}
+                              checked={checked}
+                              onChange={() => setSelectedShippingCode(opt.code)}
+                              className="accent-brand"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-ink">{opt.name}</p>
+                              {opt.estimate && (
+                                <p className="text-[11px] text-muted-text">Estimasi: {opt.estimate}</p>
+                              )}
+                            </div>
+                          </div>
+                          <span className="font-mono text-xs font-bold text-ink whitespace-nowrap">
+                            {Number(opt.cost) === 0 ? 'Gratis' : formatRupiah(opt.cost)}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )
             )}
 
             <div className="pt-2">
@@ -453,7 +647,7 @@ export default function CheckoutPage() {
               </div>
               <div className="flex justify-between text-xs text-neutral-600">
                 <span className="truncate pr-2">
-                  Ongkir {selectedShipping ? `(${selectedShipping.name})` : ''}
+                  Ongkir {selectedShipping ? `(${selectedShipping.label || selectedShipping.name})` : ''}
                 </span>
                 <span className="font-mono font-semibold text-ink whitespace-nowrap">
                   {shippingCost === 0 ? 'Gratis' : formatRupiah(shippingCost)}

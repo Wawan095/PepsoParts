@@ -132,6 +132,7 @@ class SettingsRepository
         ];
         $result = array_filter($all, fn($key) => in_array($key, $publicKeys, true), ARRAY_FILTER_USE_KEY);
         $result['shipping_options'] = $this->getShippingOptions(true);
+        $result['rajaongkir_enabled'] = (new \Pepso\Services\RajaOngkirService())->isEnabled();
         return $result;
     }
 }

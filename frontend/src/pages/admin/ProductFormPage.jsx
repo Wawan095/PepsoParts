@@ -33,6 +33,7 @@ export default function ProductFormPage() {
     category_id: '',
     price: '',
     stock: '1',
+    weight_grams: '500',
     status: 'available',
     condition_grade: 'good',
     condition_percent: '85',
@@ -99,6 +100,7 @@ export default function ProductFormPage() {
               category_id: String(p.category_id || ''),
               price: String(p.price || ''),
               stock: String(p.stock ?? 1),
+              weight_grams: String(p.weight_grams ?? 500),
               status: p.status || 'available',
               condition_grade: p.condition_grade || 'good',
               condition_percent: p.condition_percent ? String(p.condition_percent) : '',
@@ -200,6 +202,7 @@ export default function ProductFormPage() {
       category_id: Number(formData.category_id),
       price: Number(formData.price),
       stock: Number(formData.stock),
+      weight_grams: Math.max(100, Number(formData.weight_grams) || 500),
       condition_percent: formData.condition_percent ? Number(formData.condition_percent) : null,
       motor_type_ids: formData.motor_type_ids.map(Number),
       primary_motor_id: formData.primary_motor_id ? Number(formData.primary_motor_id) : 0,
@@ -362,6 +365,15 @@ export default function ProductFormPage() {
                 value={formData.stock}
                 onChange={(e) => setFormData({ ...formData, stock: e.target.value })}
                 error={errors.stock}
+              />
+              <Input
+                label="Berat (gram)"
+                type="number"
+                min="100"
+                step="50"
+                placeholder="500"
+                value={formData.weight_grams}
+                onChange={(e) => setFormData({ ...formData, weight_grams: e.target.value })}
               />
             </div>
 

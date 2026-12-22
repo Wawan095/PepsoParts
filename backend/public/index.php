@@ -18,6 +18,7 @@ use Pepso\Controllers\HealthController;
 use Pepso\Controllers\MasterDataController;
 use Pepso\Controllers\ProductController;
 use Pepso\Controllers\SettingsController;
+use Pepso\Controllers\ShippingController;
 use Pepso\Controllers\OrderController;
 use Pepso\Controllers\PaymentController;
 use Pepso\Controllers\AiController;
@@ -50,6 +51,8 @@ $router->use(CorsMiddleware::class);
 // ─────────────────────────────────────────────────────────────
 $router->get('/api/health', [HealthController::class, 'index']);
 $router->get('/api/settings/public', [SettingsController::class, 'getPublic']);
+$router->get('/api/shipping/destinations', [ShippingController::class, 'destinations']);
+$router->post('/api/shipping/cost', [ShippingController::class, 'calculateCost']);
 $router->get('/api/categories', [MasterDataController::class, 'listCategories']);
 $router->get('/api/motor-types', [MasterDataController::class, 'listMotorTypes']);
 

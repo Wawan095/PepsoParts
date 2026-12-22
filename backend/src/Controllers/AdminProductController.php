@@ -117,6 +117,7 @@ class AdminProductController
         $categoryId = (int)($body['category_id'] ?? 0);
         $price = (int)($body['price'] ?? 0);
         $stock = max(0, (int)($body['stock'] ?? 1));
+        $weightGrams = max(100, (int)($body['weight_grams'] ?? 500));
 
         $variantErrors = [];
         $variants = $this->parseVariants($body, $variantErrors);
@@ -160,6 +161,7 @@ class AdminProductController
                 'category_id' => $categoryId,
                 'price' => $price,
                 'stock' => $stock,
+                'weight_grams' => $weightGrams,
                 'status' => $status,
                 'condition_grade' => $grade,
                 'condition_percent' => !empty($body['condition_percent']) ? (int)$body['condition_percent'] : null,
@@ -201,6 +203,7 @@ class AdminProductController
         $categoryId = (int)($body['category_id'] ?? $existing['category_id']);
         $price = (int)($body['price'] ?? $existing['price']);
         $stock = max(0, (int)($body['stock'] ?? $existing['stock']));
+        $weightGrams = max(100, (int)($body['weight_grams'] ?? ($existing['weight_grams'] ?? 500)));
 
         $variantErrors = [];
         $variants = $this->parseVariants($body, $variantErrors);
@@ -234,6 +237,7 @@ class AdminProductController
                 'category_id' => $categoryId,
                 'price' => $price,
                 'stock' => $stock,
+                'weight_grams' => $weightGrams,
                 'status' => $status,
                 'condition_grade' => $grade,
                 'condition_percent' => isset($body['condition_percent']) && $body['condition_percent'] !== '' ? (int)$body['condition_percent'] : null,
