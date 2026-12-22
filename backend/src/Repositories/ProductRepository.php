@@ -477,6 +477,7 @@ class ProductRepository
             'condition_note'   => $data['condition_note'] ?? null,
             'price'            => (int)$data['price'],
             'stock'            => (int)($data['stock'] ?? 0),
+            'weight_grams'     => max(100, (int)($data['weight_grams'] ?? 500)),
             'status'           => $data['status'] ?? 'available',
             'compat_notes'     => $data['compat_notes'] ?? null,
             'id'               => $id,
