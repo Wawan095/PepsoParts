@@ -257,10 +257,10 @@ export default function CheckoutPage() {
       };
 
       const res = await createOrder(payload);
+      const orderData = res?.data?.data || res?.data;
 
-      if (res.data && res.data.success) {
-        clearCart();
-        const { order_code, public_token, whatsapp_url } = res.data.data;
+      if (res?.success && orderData?.order_code) {
+        const { order_code, public_token, whatsapp_url } = orderData;
         const targetUrl = `/pesanan/${order_code}?token=${encodeURIComponent(public_token)}`;
 
         if (paymentConfig?.payment_enabled) {
@@ -272,6 +272,7 @@ export default function CheckoutPage() {
               throw new Error('Token pembayaran tidak diterima dari server.');
             }
             const snap = await loadSnapScript(paymentConfig.snap_js_url, paymentConfig.client_key);
+            clearCart();
             const goToOrder = () =>
               navigate(targetUrl, {
                 replace: true,
@@ -287,20 +288,24 @@ export default function CheckoutPage() {
             return;
           } catch (payErr) {
             console.error('Midtrans Snap init error:', payErr);
+            clearCart();
             toastError(payErr.message || 'Gagal membuka pembayaran Midtrans. Anda dapat melanjutkan pembayaran dari halaman pesanan.');
             navigate(targetUrl, {
+              replace: true,
               state: { isNewOrder: true, whatsappUrl: whatsapp_url },
             });
             return;
           }
         }
 
+        clearCart();
         success('Pesanan berhasil dibuat!');
         navigate(targetUrl, {
+          replace: true,
           state: { isNewOrder: true, whatsappUrl: whatsapp_url },
         });
       } else {
-        toastError(res.data?.message || 'Gagal membuat pesanan.');
+        toastError(res?.message || res?.data?.message || 'Gagal membuat pesanan.');
       }
     } catch (err) {
       console.error('Order creation error:', err);
