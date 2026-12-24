@@ -272,12 +272,13 @@ export default function CheckoutPage() {
               throw new Error('Token pembayaran tidak diterima dari server.');
             }
             const snap = await loadSnapScript(paymentConfig.snap_js_url, paymentConfig.client_key);
-            clearCart();
-            const goToOrder = () =>
+            const goToOrder = () => {
+              clearCart();
               navigate(targetUrl, {
                 replace: true,
                 state: { isNewOrder: true, whatsappUrl: whatsapp_url, fromSnap: true },
               });
+            };
 
             snap.pay(snapToken, {
               onSuccess: goToOrder,
