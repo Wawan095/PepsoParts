@@ -78,6 +78,8 @@ $router->post('/api/payments/midtrans/notification', [PaymentController::class, 
 $router->post('/api/auth/login', [AuthController::class, 'login']);
 $router->post('/api/customer/register/request-otp', [CustomerAuthController::class, 'requestRegisterOtp']);
 $router->post('/api/customer/register', [CustomerAuthController::class, 'register']);
+$router->post('/api/customer/forgot-password/request-otp', [CustomerAuthController::class, 'requestResetPasswordOtp']);
+$router->post('/api/customer/forgot-password/reset', [CustomerAuthController::class, 'resetPassword']);
 $router->post('/api/customer/login', [CustomerAuthController::class, 'login']);
 $router->get('/api/customer/me', [CustomerAuthController::class, 'me']);
 $router->post('/api/customer/logout', [CustomerAuthController::class, 'logout'], [CustomerAuthMiddleware::class, CsrfMiddleware::class]);

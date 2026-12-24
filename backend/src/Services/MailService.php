@@ -43,8 +43,37 @@ class MailService
 </html>
 HTML;
 
+        $this->dispatchEmail($toEmail, $toName, $subject, $htmlBody, $otpCode);
+    }
+
+    public function sendResetPasswordOtpEmail(string $toEmail, string $toName, string $otpCode): void
+    {
+        $subject = 'Kode OTP Reset Kata Sandi - PEPSO PARTS';
+        $safeName = htmlspecialchars($toName, ENT_QUOTES, 'UTF-8');
+        $htmlBody = <<<HTML
+<!DOCTYPE html>
+<html lang="id">
+<body style="font-family: Arial, sans-serif; background:#f5f5f5; padding:24px; color:#111;">
+  <div style="max-width:480px; margin:0 auto; background:#fff; border:1px solid #e5e5e5; padding:24px;">
+    <h2 style="margin:0 0 12px; color:#111;">PEPSO PARTS</h2>
+    <p style="font-size:14px; line-height:1.5;">Halo <strong>{$safeName}</strong>,</p>
+    <p style="font-size:14px; line-height:1.5;">Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda. Gunakan kode OTP berikut:</p>
+    <div style="margin:20px 0; padding:16px; background:#f8fafc; border:1px dashed #cbd5e1; text-align:center;">
+      <span style="font-size:28px; font-weight:bold; letter-spacing:6px; font-family:monospace; color:#111;">{$otpCode}</span>
+    </div>
+    <p style="font-size:12px; color:#555;">Kode ini berlaku selama <strong>10 menit</strong>. Jika Anda tidak merasa meminta reset kata sandi, abaikan email ini dan jangan bagikan kode ini kepada siapa pun.</p>
+  </div>
+</body>
+</html>
+HTML;
+
+        $this->dispatchEmail($toEmail, $toName, $subject, $htmlBody, $otpCode);
+    }
+
+    private function dispatchEmail(string $toEmail, string $toName, string $subject, string $htmlBody, string $otpCode = ''): void
+    {
         if (!$this->isConfigured()) {
-            Logger::info('OTP email (mode lokal tanpa SMTP)', ['email' => $toEmail, 'otp' => $otpCode]);
+            Logger::info('OTP email (mode lokal tanpa SMTP)', ['email' => $toEmail, 'subject' => $subject, 'otp' => $otpCode]);
             return;
         }
 

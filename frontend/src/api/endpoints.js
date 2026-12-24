@@ -74,6 +74,8 @@ export const unifiedLogin = (email, password) => api.post('/auth/login', { email
 // ── Akun pelanggan ────────────────────────────────────────────
 export const customerRequestRegisterOtp = (data) => api.post('/customer/register/request-otp', data);
 export const customerRegister = (data) => api.post('/customer/register', data);
+export const customerRequestResetOtp = (data) => api.post('/customer/forgot-password/request-otp', data);
+export const customerResetPassword = (data) => api.post('/customer/forgot-password/reset', data);
 export const customerLogin = (data) => api.post('/customer/login', data);
 export const customerLogout = () => api.post('/customer/logout');
 export const customerMe = () => api.get('/customer/me');

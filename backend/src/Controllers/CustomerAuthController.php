@@ -415,6 +415,197 @@ class CustomerAuthController
         ]);
     }
 
+    public function requestResetPasswordOtp(Request $request): void
+    {
+        if (!RateLimiter::check('customer_reset_otp_req_' . $request->getIpHash(), 10, 300)) {
+            Response::error('Terlalu banyak permintaan reset kata sandi. Silakan coba beberapa menit lagi.', 'RATE_LIMITED', 429);
+        }
+
+        $body = $request->getBody();
+        $email = strtolower(trim((string)($body['email'] ?? '')));
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
+            Response::error('Format email tidak valid.', 'VALIDATION_ERROR', 422, [
+                'email' => 'Format email tidak valid.',
+            ]);
+        }
+
+        $db = Database::getConnection();
+        $custStmt = $db->prepare('SELECT id, name, email FROM customers WHERE email = :email AND deleted_at IS NULL LIMIT 1');
+        $custStmt->execute(['email' => $email]);
+        $customer = $custStmt->fetch();
+
+        if (!$customer) {
+            Response::error('Email tidak terdaftar atau akun sudah dihapus.', 'EMAIL_NOT_FOUND', 404, [
+                'email' => 'Email tidak ditemukan.',
+            ]);
+        }
+
+        // Cooldown 60 detik per email
+        $lastStmt = $db->prepare(
+            "SELECT created_at FROM customer_otps
+             WHERE email = :email AND purpose = 'reset_password'
+             ORDER BY id DESC LIMIT 1"
+        );
+        $lastStmt->execute(['email' => $email]);
+        $lastOtp = $lastStmt->fetch();
+        if ($lastOtp) {
+            $elapsed = time() - strtotime((string)$lastOtp['created_at']);
+            if ($elapsed >= 0 && $elapsed < 60) {
+                $wait = 60 - $elapsed;
+                Response::error("Tunggu {$wait} detik sebelum meminta kode OTP baru.", 'OTP_COOLDOWN', 429);
+            }
+        }
+
+        $otpCode = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $otpHash = password_hash($otpCode, PASSWORD_BCRYPT, ['cost' => 10]);
+
+        // Nonaktifkan OTP reset lama yang belum terverifikasi
+        $db->prepare(
+            "UPDATE customer_otps
+             SET expires_at = NOW()
+             WHERE email = :email AND purpose = 'reset_password' AND verified_at IS NULL AND expires_at > NOW()"
+        )->execute(['email' => $email]);
+
+        $insStmt = $db->prepare(
+            "INSERT INTO customer_otps (email, purpose, otp_hash, expires_at)
+             VALUES (:email, 'reset_password', :otp_hash, DATE_ADD(NOW(), INTERVAL 10 MINUTE))"
+        );
+        $insStmt->execute([
+            'email' => $email,
+            'otp_hash' => $otpHash,
+        ]);
+        $otpRowId = (int)$db->lastInsertId();
+
+        $mail = new MailService();
+        $smtpConfigured = $mail->isConfigured();
+
+        if (!$smtpConfigured && Config::get('APP_ENV', 'local') !== 'local') {
+            $db->prepare('DELETE FROM customer_otps WHERE id = :id')->execute(['id' => $otpRowId]);
+            Response::error('Layanan email OTP belum dikonfigurasi oleh admin.', 'SMTP_NOT_CONFIGURED', 500);
+        }
+
+        try {
+            $mail->sendResetPasswordOtpEmail($email, (string)$customer['name'], $otpCode);
+        } catch (\Throwable $e) {
+            $db->prepare('DELETE FROM customer_otps WHERE id = :id')->execute(['id' => $otpRowId]);
+            Response::error($e->getMessage(), 'OTP_SEND_FAILED', 500);
+        }
+
+        $payload = [
+            'message' => $smtpConfigured
+                ? "Kode OTP reset kata sandi telah dikirim ke email {$email}."
+                : "Mode lokal: Kode OTP reset kata sandi dibuat untuk {$email}.",
+            'smtp_configured' => $smtpConfigured,
+            'expires_in_seconds' => 600,
+            'cooldown_seconds' => 60,
+        ];
+
+        if (!$smtpConfigured && Config::get('APP_ENV', 'local') === 'local') {
+            $payload['dev_otp'] = $otpCode;
+        }
+
+        Response::json($payload);
+    }
+
+    public function resetPassword(Request $request): void
+    {
+        if (!RateLimiter::check('customer_reset_pwd_' . $request->getIpHash(), 10, 900)) {
+            Response::error('Terlalu banyak percobaan reset kata sandi. Silakan coba lagi nanti.', 'RATE_LIMITED', 429);
+        }
+
+        $body = $request->getBody();
+        $email = strtolower(trim((string)($body['email'] ?? '')));
+        $otpCode = trim((string)($body['otp_code'] ?? ''));
+        $newPassword = (string)($body['password'] ?? '');
+        $errors = [];
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
+            $errors['email'] = 'Format email tidak valid.';
+        }
+        if (!preg_match('/^\d{6}$/', $otpCode)) {
+            $errors['otp_code'] = 'Kode OTP harus terdiri dari 6 digit angka.';
+        }
+        if (strlen($newPassword) < 8) {
+            $errors['password'] = 'Kata sandi baru minimal 8 karakter.';
+        }
+
+        if ($errors) {
+            Response::error('Periksa kembali kode OTP dan kata sandi baru Anda.', 'VALIDATION_ERROR', 422, $errors);
+        }
+
+        $db = Database::getConnection();
+
+        $custStmt = $db->prepare('SELECT id FROM customers WHERE email = :email AND deleted_at IS NULL LIMIT 1');
+        $custStmt->execute(['email' => $email]);
+        $customer = $custStmt->fetch();
+        if (!$customer) {
+            Response::error('Email tidak terdaftar atau akun sudah dihapus.', 'EMAIL_NOT_FOUND', 404, [
+                'email' => 'Email tidak ditemukan.',
+            ]);
+        }
+
+        $otpStmt = $db->prepare(
+            "SELECT id, otp_hash, attempts, max_attempts, expires_at
+             FROM customer_otps
+             WHERE email = :email AND purpose = 'reset_password' AND verified_at IS NULL
+             ORDER BY id DESC LIMIT 1"
+        );
+        $otpStmt->execute(['email' => $email]);
+        $otpRow = $otpStmt->fetch();
+
+        if (!$otpRow) {
+            Response::error('Kode OTP belum diminta. Silakan minta kode OTP terlebih dahulu.', 'OTP_REQUIRED', 422, [
+                'otp_code' => 'Kode OTP belum diminta.',
+            ]);
+        }
+
+        if (strtotime((string)$otpRow['expires_at']) <= time()) {
+            Response::error('Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode OTP baru.', 'OTP_EXPIRED', 422, [
+                'otp_code' => 'Kode OTP sudah kedaluwarsa.',
+            ]);
+        }
+
+        $attempts = (int)$otpRow['attempts'];
+        $maxAttempts = (int)$otpRow['max_attempts'];
+        if ($attempts >= $maxAttempts) {
+            Response::error('Terlalu banyak percobaan OTP salah. Silakan kirim ulang kode OTP baru.', 'OTP_MAX_ATTEMPTS', 429, [
+                'otp_code' => 'Batas percobaan OTP habis.',
+            ]);
+        }
+
+        if (!password_verify($otpCode, (string)$otpRow['otp_hash'])) {
+            $db->prepare('UPDATE customer_otps SET attempts = attempts + 1 WHERE id = :id')
+                ->execute(['id' => (int)$otpRow['id']]);
+            $remaining = max(0, $maxAttempts - ($attempts + 1));
+            Response::error("Kode OTP salah. Sisa percobaan: {$remaining}.", 'OTP_INVALID', 422, [
+                'otp_code' => "Kode OTP tidak cocok (sisa percobaan: {$remaining}).",
+            ]);
+        }
+
+        $db->beginTransaction();
+        try {
+            $db->prepare('UPDATE customer_otps SET verified_at = NOW() WHERE id = :id')
+                ->execute(['id' => (int)$otpRow['id']]);
+
+            $db->prepare('UPDATE customers SET password_hash = :password_hash, updated_at = NOW() WHERE id = :id AND deleted_at IS NULL')
+                ->execute([
+                    'password_hash' => password_hash($newPassword, PASSWORD_BCRYPT, ['cost' => 12]),
+                    'id' => (int)$customer['id'],
+                ]);
+
+            $db->commit();
+        } catch (\Throwable $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            throw $e;
+        }
+
+        Response::json([
+            'message' => 'Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi baru Anda.',
+        ]);
+    }
+
     private function startCustomerSession(array $customer): void
     {
         Session::start();
