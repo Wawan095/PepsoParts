@@ -281,13 +281,13 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-sidebar flex flex-col items-center justify-center p-4">
-      <div className="bg-white max-w-md w-full border border-neutral-300 shadow-2xl rounded-sm overflow-hidden">
+      <div className="bg-white max-w-md w-full border border-neutral-200 shadow-2xl rounded-2xl overflow-hidden">
         {/* ── Header ── */}
         <div className="text-center pt-8 pb-5 px-8 border-b border-neutral-200">
-          <div className="inline-block mb-3">
+          <div className="inline-block mb-2">
             <Logo size="lg" to="/" />
           </div>
-          <p className="text-xs font-display font-bold uppercase tracking-widest text-muted-text mt-1">
+          <p className="text-[11px] font-display font-bold uppercase tracking-[0.2em] text-muted-text mt-1">
             Portal Masuk Akun
           </p>
         </div>
@@ -335,13 +335,13 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => switchMode('forgot')}
-                    className="text-xs font-semibold text-brand hover:underline"
+                    className="text-xs font-medium text-neutral-500 hover:text-brand hover:underline transition-colors"
                   >
                     Lupa kata sandi?
                   </button>
                 </div>
 
-                <Button type="submit" variant="primary" fullWidth loading={submitting}>
+                <Button type="submit" variant="primary" fullWidth loading={submitting} className="rounded-lg py-2.5">
                   Masuk
                 </Button>
               </form>
@@ -661,7 +661,7 @@ export default function LoginPage() {
         </div>
 
         {/* ── Footer ── */}
-        <div className="border-t border-neutral-100 px-6 sm:px-8 py-4 flex items-center justify-between bg-neutral-50/50">
+        <div className="border-t border-neutral-200 px-6 sm:px-8 py-4 flex items-center justify-between bg-neutral-50/70">
           <Link to="/" className="text-xs text-muted-text hover:text-ink transition-colors">
             ← Kembali ke Katalog
           </Link>
