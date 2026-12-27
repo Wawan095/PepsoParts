@@ -31,17 +31,17 @@ class ImageService
 
     private function loadCloudinaryConfig(): void
     {
-        $cloudUrl = trim((string)Config::get('CLOUDINARY_URL', ''));
+        $cloudUrl = trim((string)Config::get('CLOUDINARY_URL', ''), " \t\n\r\0\x0B\"'");
         if ($cloudUrl !== '' && preg_match('#^cloudinary://([^:]+):([^@]+)@([^/?]+)#', $cloudUrl, $m)) {
-            $this->apiKey    = urldecode($m[1]);
-            $this->apiSecret = urldecode($m[2]);
-            $this->cloudName = urldecode($m[3]);
+            $this->apiKey    = trim(urldecode($m[1]), " \t\n\r\0\x0B\"'");
+            $this->apiSecret = trim(urldecode($m[2]), " \t\n\r\0\x0B\"'");
+            $this->cloudName = trim(urldecode($m[3]), " \t\n\r\0\x0B\"'");
             return;
         }
 
-        $this->cloudName = trim((string)Config::get('CLOUDINARY_CLOUD_NAME', ''));
-        $this->apiKey    = trim((string)Config::get('CLOUDINARY_API_KEY', ''));
-        $this->apiSecret = trim((string)Config::get('CLOUDINARY_API_SECRET', ''));
+        $this->cloudName = trim((string)Config::get('CLOUDINARY_CLOUD_NAME', ''), " \t\n\r\0\x0B\"'");
+        $this->apiKey    = trim((string)Config::get('CLOUDINARY_API_KEY', ''), " \t\n\r\0\x0B\"'");
+        $this->apiSecret = trim((string)Config::get('CLOUDINARY_API_SECRET', ''), " \t\n\r\0\x0B\"'");
     }
 
     public function isCloudinaryEnabled(): bool
