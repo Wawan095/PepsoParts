@@ -576,8 +576,8 @@ export default function LoginPage() {
                     error={fieldErrors.confirmPassword}
                   />
 
-                  <Button type="submit" variant="primary" fullWidth loading={submitting} icon={ShieldCheck}>
-                    Kirim Kode OTP
+                  <Button type="submit" variant="primary" fullWidth loading={submitting}>
+                    Daftar
                   </Button>
                 </form>
               ) : (
