@@ -292,32 +292,6 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {/* ── Tab Switcher: Masuk vs Buat Akun ── */}
-        <div className="grid grid-cols-2 border-b border-neutral-200">
-          <button
-            type="button"
-            onClick={() => switchMode('login')}
-            className={`py-3.5 text-xs font-bold uppercase tracking-widest transition-colors border-b-2 ${
-              mode === 'login'
-                ? 'border-brand text-brand bg-brand-light'
-                : 'border-transparent text-muted-text hover:text-ink'
-            }`}
-          >
-            Masuk
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode('register')}
-            className={`py-3.5 text-xs font-bold uppercase tracking-widest transition-colors border-b-2 ${
-              mode === 'register'
-                ? 'border-brand text-brand bg-brand-light'
-                : 'border-transparent text-muted-text hover:text-ink'
-            }`}
-          >
-            Buat Akun
-          </button>
-        </div>
-
         {/* ── Content Area ── */}
         <div className="p-6 sm:p-8">
           {mode === 'login' ? (
