@@ -15,6 +15,7 @@ class ImageService
     private string $cloudName = '';
     private string $apiKey = '';
     private string $apiSecret = '';
+    private string $uploadPreset = '';
     private string $cloudFolder = 'pepsoparts/products';
 
     public function __construct()
@@ -31,6 +32,8 @@ class ImageService
 
     private function loadCloudinaryConfig(): void
     {
+        $this->uploadPreset = trim((string)Config::get('CLOUDINARY_UPLOAD_PRESET', ''), " \t\n\r\0\x0B\"'");
+
         $cloudUrl = trim((string)Config::get('CLOUDINARY_URL', ''), " \t\n\r\0\x0B\"'");
         if ($cloudUrl !== '' && preg_match('#^cloudinary://([^:]+):([^@]+)@([^/?]+)#', $cloudUrl, $m)) {
             $this->apiKey    = trim(urldecode($m[1]), " \t\n\r\0\x0B\"'");
@@ -46,7 +49,10 @@ class ImageService
 
     public function isCloudinaryEnabled(): bool
     {
-        return $this->cloudName !== '' && $this->apiKey !== '' && $this->apiSecret !== '';
+        if ($this->cloudName === '') {
+            return false;
+        }
+        return $this->uploadPreset !== '' || ($this->apiKey !== '' && $this->apiSecret !== '');
     }
 
     /**
@@ -152,34 +158,42 @@ class ImageService
             throw new RuntimeException('Ekstensi cURL PHP dibutuhkan untuk upload ke Cloudinary.');
         }
 
-        $timestamp = time();
-        $paramsToSign = [
-            'folder'    => $this->cloudFolder,
-            'public_id' => $publicId,
-            'timestamp' => (string)$timestamp,
-        ];
-        ksort($paramsToSign);
+        if ($this->uploadPreset !== '') {
+            $postFields = [
+                'file'          => new \CURLFile($filePath, 'image/webp', basename($filePath)),
+                'upload_preset' => $this->uploadPreset,
+                'folder'        => $this->cloudFolder,
+            ];
+        } else {
+            $timestamp = time();
+            $paramsToSign = [
+                'folder'    => $this->cloudFolder,
+                'public_id' => $publicId,
+                'timestamp' => (string)$timestamp,
+            ];
+            ksort($paramsToSign);
 
-        $signPairs = [];
-        foreach ($paramsToSign as $k => $v) {
-            $signPairs[] = "{$k}={$v}";
+            $signPairs = [];
+            foreach ($paramsToSign as $k => $v) {
+                $signPairs[] = "{$k}={$v}";
+            }
+            $signature = sha1(implode('&', $signPairs) . $this->apiSecret);
+
+            $postFields = [
+                'file'      => new \CURLFile($filePath, 'image/webp', basename($filePath)),
+                'api_key'   => $this->apiKey,
+                'timestamp' => (string)$timestamp,
+                'folder'    => $this->cloudFolder,
+                'public_id' => $publicId,
+                'signature' => $signature,
+            ];
         }
-        $signature = sha1(implode('&', $signPairs) . $this->apiSecret);
 
         $url = "https://api.cloudinary.com/v1_1/{$this->cloudName}/image/upload";
         $ch = curl_init($url);
         if ($ch === false) {
             throw new RuntimeException('Gagal menginisialisasi koneksi Cloudinary.');
         }
-
-        $postFields = [
-            'file'      => new \CURLFile($filePath, 'image/webp', basename($filePath)),
-            'api_key'   => $this->apiKey,
-            'timestamp' => (string)$timestamp,
-            'folder'    => $this->cloudFolder,
-            'public_id' => $publicId,
-            'signature' => $signature,
-        ];
 
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
         curl_setopt($ch, CURLOPT_POST, true);
@@ -206,7 +220,7 @@ class ImageService
 
     private function destroyCloudinaryByUrl(string $url): void
     {
-        if (!$this->isCloudinaryEnabled() || !function_exists('curl_init')) {
+        if ($this->apiKey === '' || $this->apiSecret === '' || !$this->isCloudinaryEnabled() || !function_exists('curl_init')) {
             return;
         }
 
