@@ -283,7 +283,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-sidebar flex flex-col items-center justify-center p-4">
       <div className="bg-white max-w-md w-full border border-neutral-300 shadow-2xl rounded-sm overflow-hidden">
         {/* ── Header ── */}
-        <div className="text-center pt-8 pb-5 px-8 border-b border-neutral-100">
+        <div className="text-center pt-8 pb-5 px-8 border-b border-neutral-200">
           <div className="inline-block mb-3">
             <Logo size="lg" to="/" />
           </div>
