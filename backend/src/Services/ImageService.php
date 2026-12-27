@@ -12,6 +12,10 @@ class ImageService
 {
     private string $uploadDir;
     private int $maxBytes;
+    private string $cloudName = '';
+    private string $apiKey = '';
+    private string $apiSecret = '';
+    private string $cloudFolder = 'pepsoparts/products';
 
     public function __construct()
     {
@@ -21,6 +25,28 @@ class ImageService
         }
         $maxMb = Config::getInt('UPLOAD_MAX_MB', 10);
         $this->maxBytes = $maxMb * 1024 * 1024;
+
+        $this->loadCloudinaryConfig();
+    }
+
+    private function loadCloudinaryConfig(): void
+    {
+        $cloudUrl = trim((string)Config::get('CLOUDINARY_URL', ''));
+        if ($cloudUrl !== '' && preg_match('#^cloudinary://([^:]+):([^@]+)@([^/?]+)#', $cloudUrl, $m)) {
+            $this->apiKey    = urldecode($m[1]);
+            $this->apiSecret = urldecode($m[2]);
+            $this->cloudName = urldecode($m[3]);
+            return;
+        }
+
+        $this->cloudName = trim((string)Config::get('CLOUDINARY_CLOUD_NAME', ''));
+        $this->apiKey    = trim((string)Config::get('CLOUDINARY_API_KEY', ''));
+        $this->apiSecret = trim((string)Config::get('CLOUDINARY_API_SECRET', ''));
+    }
+
+    public function isCloudinaryEnabled(): bool
+    {
+        return $this->cloudName !== '' && $this->apiKey !== '' && $this->apiSecret !== '';
     }
 
     /**
@@ -29,7 +55,8 @@ class ImageService
      * - Cek MIME asli via finfo
      * - Re-encode via GD (membuang EXIF dan metadata berbahaya)
      * - Buat file large (maks 1600px) dan thumbnail (maks 400px) berformat WebP
-     * 
+     * - Jika Cloudinary aktif, unggah ke Cloudinary agar permanen di cloud CDN
+     *
      * @return array{path: string, thumb_path: string}
      */
     public function processUpload(array $file): array
@@ -80,13 +107,14 @@ class ImageService
         $origW = imagesx($srcImage);
         $origH = imagesy($srcImage);
 
-        // Buat nama unik acak
         $hash = bin2hex(random_bytes(16));
         $largeName = "prod_{$hash}.webp";
         $thumbName = "thumb_{$hash}.webp";
 
-        $largeFullPath = $this->uploadDir . '/' . $largeName;
-        $thumbFullPath = $this->uploadDir . '/' . $thumbName;
+        $useCloud = $this->isCloudinaryEnabled();
+        $targetDir = $useCloud ? sys_get_temp_dir() : $this->uploadDir;
+        $largeFullPath = rtrim($targetDir, '/\\') . DIRECTORY_SEPARATOR . $largeName;
+        $thumbFullPath = rtrim($targetDir, '/\\') . DIRECTORY_SEPARATOR . $thumbName;
 
         try {
             // 1. Simpan versi Large (maks 1600px)
@@ -98,10 +126,116 @@ class ImageService
             imagedestroy($srcImage);
         }
 
+        if ($useCloud) {
+            try {
+                $largeUrl = $this->uploadToCloudinary($largeFullPath, "prod_{$hash}");
+                $thumbUrl = $this->uploadToCloudinary($thumbFullPath, "thumb_{$hash}");
+                return [
+                    'path'       => $largeUrl,
+                    'thumb_path' => $thumbUrl,
+                ];
+            } finally {
+                @unlink($largeFullPath);
+                @unlink($thumbFullPath);
+            }
+        }
+
         return [
             'path'       => "/uploads/{$largeName}",
             'thumb_path' => "/uploads/{$thumbName}",
         ];
+    }
+
+    private function uploadToCloudinary(string $filePath, string $publicId): string
+    {
+        if (!function_exists('curl_init')) {
+            throw new RuntimeException('Ekstensi cURL PHP dibutuhkan untuk upload ke Cloudinary.');
+        }
+
+        $timestamp = time();
+        $paramsToSign = [
+            'folder'    => $this->cloudFolder,
+            'public_id' => $publicId,
+            'timestamp' => (string)$timestamp,
+        ];
+        ksort($paramsToSign);
+
+        $signPairs = [];
+        foreach ($paramsToSign as $k => $v) {
+            $signPairs[] = "{$k}={$v}";
+        }
+        $signature = sha1(implode('&', $signPairs) . $this->apiSecret);
+
+        $url = "https://api.cloudinary.com/v1_1/{$this->cloudName}/image/upload";
+        $ch = curl_init($url);
+        if ($ch === false) {
+            throw new RuntimeException('Gagal menginisialisasi koneksi Cloudinary.');
+        }
+
+        $postFields = [
+            'file'      => new \CURLFile($filePath, 'image/webp', basename($filePath)),
+            'api_key'   => $this->apiKey,
+            'timestamp' => (string)$timestamp,
+            'folder'    => $this->cloudFolder,
+            'public_id' => $publicId,
+            'signature' => $signature,
+        ];
+
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $postFields);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 30);
+
+        $raw = curl_exec($ch);
+        $curlErr = curl_error($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        if ($raw === false) {
+            throw new RuntimeException('Upload Cloudinary gagal: ' . $curlErr);
+        }
+
+        $decoded = json_decode((string)$raw, true);
+        if ($status >= 400 || empty($decoded['secure_url'])) {
+            $errMsg = $decoded['error']['message'] ?? ('HTTP ' . $status);
+            throw new RuntimeException('Cloudinary error: ' . $errMsg);
+        }
+
+        return (string)$decoded['secure_url'];
+    }
+
+    private function destroyCloudinaryByUrl(string $url): void
+    {
+        if (!$this->isCloudinaryEnabled() || !function_exists('curl_init')) {
+            return;
+        }
+
+        // Ekstrak public_id dari URL: .../upload/v123456/pepsoparts/products/prod_xxx.webp
+        if (!preg_match('#/upload/(?:v\d+/)?(.+?)\.[a-z0-9]+(?:\?.*)?$#i', $url, $m)) {
+            return;
+        }
+        $publicId = $m[1];
+
+        $timestamp = time();
+        $signature = sha1("public_id={$publicId}&timestamp={$timestamp}" . $this->apiSecret);
+
+        $endpoint = "https://api.cloudinary.com/v1_1/{$this->cloudName}/image/destroy";
+        $ch = curl_init($endpoint);
+        if ($ch === false) {
+            return;
+        }
+
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query([
+            'public_id' => $publicId,
+            'api_key'   => $this->apiKey,
+            'timestamp' => (string)$timestamp,
+            'signature' => $signature,
+        ]));
+        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+        curl_exec($ch);
+        curl_close($ch);
     }
 
     private function resizeAndSaveWebP(\GdImage $src, int $w, int $h, int $maxDim, string $destPath, int $quality): void
@@ -111,7 +245,7 @@ class ImageService
         $newH = (int)round($h * $ratio);
 
         $dst = imagecreatetruecolor($newW, $newH);
-        
+
         // Preserve transparency jika ada
         imagealphablending($dst, false);
         imagesavealpha($dst, true);
@@ -126,7 +260,17 @@ class ImageService
 
     public function deleteFile(?string $relativePath): void
     {
-        if (empty($relativePath)) return;
+        if (empty($relativePath)) {
+            return;
+        }
+
+        if (str_starts_with($relativePath, 'http://') || str_starts_with($relativePath, 'https://')) {
+            if (str_contains($relativePath, 'res.cloudinary.com')) {
+                $this->destroyCloudinaryByUrl($relativePath);
+            }
+            return;
+        }
+
         $clean = ltrim(str_replace('/uploads/', '', $relativePath), '/');
         // Pastikan tidak path traversal
         $clean = basename($clean);
@@ -136,4 +280,3 @@ class ImageService
         }
     }
 }
-
