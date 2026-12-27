@@ -65,6 +65,7 @@ const NINJA_MODELS = [
 
 function resolveImg(path) {
   if (!path) return null;
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
   return path.startsWith('/') ? path : `/${path}`;
 }
 
