@@ -121,8 +121,11 @@ class AdminReportController
         $s = $data['summary'];
         fputcsv($out, ['LAPORAN PENJUALAN', '', '', ''], ';');
         fputcsv($out, ['Periode', "{$from} s.d. {$to}", '', ''], ';');
-        fputcsv($out, ['Total Pesanan', $s['total_orders'], '', ''], ';');
-        fputcsv($out, ['Total Pendapatan (Rp)', $s['total_revenue'], '', ''], ';');
+        fputcsv($out, ['Pesanan Sah (Lunas / Diproses)', $s['total_orders'], '', ''], ';');
+        fputcsv($out, ['Belum Dibayar', $s['unpaid_orders'] ?? 0, '', ''], ';');
+        fputcsv($out, ['Omset Barang (Rp)', $s['product_revenue'] ?? $s['total_revenue'], '', ''], ';');
+        fputcsv($out, ['Total Ongkir (Rp)', $s['shipping_revenue'] ?? 0, '', ''], ';');
+        fputcsv($out, ['Total Pembayaran Masuk (Rp)', $s['total_revenue'], '', ''], ';');
         fputcsv($out, ['Pesanan Selesai', $s['completed_orders'], '', ''], ';');
         fputcsv($out, ['Pesanan Dibatalkan', $s['cancelled_orders'], '', ''], ';');
         fputcsv($out, [], ';');

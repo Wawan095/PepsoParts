@@ -319,16 +319,22 @@ export default function ReportsPage() {
           {salesData && salesData.summary && (
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white border border-neutral-200 rounded-sm p-4">
-                <p className="text-[11px] text-muted-text uppercase font-semibold">Total Pesanan</p>
-                <p className="font-display text-2xl font-extrabold text-ink mt-0.5">
-                  {salesData.summary.total_orders}
+                <p className="text-[11px] text-muted-text uppercase font-semibold">Omset Barang (Lunas/Aktif)</p>
+                <p className="font-display text-2xl font-extrabold text-brand mt-0.5">
+                  {formatRupiah(salesData.summary.product_revenue ?? salesData.summary.total_revenue)}
+                </p>
+                <p className="text-[11px] text-muted-text mt-1">
+                  Ongkir: {formatRupiah(salesData.summary.shipping_revenue ?? 0)} · Total: {formatRupiah(salesData.summary.total_revenue)}
                 </p>
               </div>
 
               <div className="bg-white border border-neutral-200 rounded-sm p-4">
-                <p className="text-[11px] text-muted-text uppercase font-semibold">Total Pendapatan</p>
-                <p className="font-display text-2xl font-extrabold text-brand mt-0.5">
-                  {formatRupiah(salesData.summary.total_revenue)}
+                <p className="text-[11px] text-muted-text uppercase font-semibold">Pesanan Sah</p>
+                <p className="font-display text-2xl font-extrabold text-ink mt-0.5">
+                  {salesData.summary.total_orders}
+                </p>
+                <p className="text-[11px] text-muted-text mt-1">
+                  Belum dibayar: {salesData.summary.unpaid_orders ?? 0}
                 </p>
               </div>
 

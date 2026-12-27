@@ -745,20 +745,26 @@ class OrderRepository
 
     public function salesReport(string $dateFrom, string $dateTo): array
     {
-        // Summary
+        // Pesanan dihitung sebagai penjualan sah apabila tidak dibatalkan dan sudah dibayar atau dikonfirmasi/dikirim/selesai
+        $validSaleCond = "o.status != 'cancelled' AND (o.payment_status = 'paid' OR o.status IN ('confirmed', 'shipped', 'completed'))";
+
+        // Summary (menghitung seluruh status dalam rentang tanggal agar Pesanan Dibatalkan & Belum Bayar akurat)
         $summaryStmt = $this->db->prepare(
-            "SELECT COUNT(*) as total_orders,
-                    COALESCE(SUM(total_amount), 0) as total_revenue,
-                    COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_orders,
-                    COUNT(CASE WHEN status = 'cancelled' THEN 1 END) as cancelled_orders
-             FROM orders
-             WHERE DATE(created_at) BETWEEN ? AND ?
-               AND status != 'cancelled'"
+            "SELECT
+                COUNT(CASE WHEN {$validSaleCond} THEN 1 END) as total_orders,
+                COUNT(CASE WHEN o.status = 'new' AND (o.payment_status IS NULL OR o.payment_status != 'paid') THEN 1 END) as unpaid_orders,
+                COALESCE(SUM(CASE WHEN {$validSaleCond} THEN o.subtotal_amount ELSE 0 END), 0) as product_revenue,
+                COALESCE(SUM(CASE WHEN {$validSaleCond} THEN o.shipping_cost ELSE 0 END), 0) as shipping_revenue,
+                COALESCE(SUM(CASE WHEN {$validSaleCond} THEN o.total_amount ELSE 0 END), 0) as total_revenue,
+                COUNT(CASE WHEN o.status = 'completed' THEN 1 END) as completed_orders,
+                COUNT(CASE WHEN o.status = 'cancelled' THEN 1 END) as cancelled_orders
+             FROM orders o
+             WHERE DATE(o.created_at) BETWEEN ? AND ?"
         );
         $summaryStmt->execute([$dateFrom, $dateTo]);
         $summary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
 
-        // By category
+        // By category (hanya penjualan sah)
         $catStmt = $this->db->prepare(
             "SELECT COALESCE(c.name, 'Lainnya') as category,
                     SUM(oi.quantity) as items_sold,
@@ -768,14 +774,14 @@ class OrderRepository
              LEFT JOIN products p ON p.id = oi.product_id
              LEFT JOIN categories c ON c.id = p.category_id
              WHERE DATE(o.created_at) BETWEEN ? AND ?
-               AND o.status != 'cancelled'
+               AND {$validSaleCond}
              GROUP BY c.id, c.name
              ORDER BY revenue DESC"
         );
         $catStmt->execute([$dateFrom, $dateTo]);
         $byCategory = $catStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // Items sold detail (rincian barang yang dibeli / terjual)
+        // Items sold detail (rincian barang terjual dari penjualan sah)
         $itemsSoldStmt = $this->db->prepare(
             "SELECT oi.product_code, oi.product_name, oi.variant_name,
                     SUM(oi.quantity) as quantity_sold,
@@ -784,7 +790,7 @@ class OrderRepository
              FROM order_items oi
              JOIN orders o ON o.id = oi.order_id
              WHERE DATE(o.created_at) BETWEEN ? AND ?
-               AND o.status != 'cancelled'
+               AND {$validSaleCond}
              GROUP BY oi.product_code, oi.product_name, oi.variant_name
              ORDER BY quantity_sold DESC, total_revenue DESC"
         );
@@ -794,7 +800,7 @@ class OrderRepository
         // Orders list
         $ordersStmt = $this->db->prepare(
             "SELECT o.id, o.code as order_code, o.customer_name, o.customer_whatsapp,
-                    o.total_amount, o.status, o.created_at,
+                    o.subtotal_amount, o.shipping_cost, o.total_amount, o.status, o.payment_status, o.created_at,
                     (SELECT COUNT(*) FROM order_items WHERE order_id = o.id) as items_count
              FROM orders o
              WHERE DATE(o.created_at) BETWEEN ? AND ?
