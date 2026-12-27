@@ -288,7 +288,11 @@ export default function LoginPage() {
             <Logo size="lg" to="/" />
           </div>
           <p className="text-[11px] font-display font-bold uppercase tracking-[0.2em] text-muted-text mt-1">
-            Portal Masuk Akun
+            {mode === 'register'
+              ? 'Portal Pendaftaran Akun'
+              : mode === 'forgot'
+                ? 'Pemulihan Kata Sandi'
+                : 'Portal Masuk Akun'}
           </p>
         </div>
         <div className="mx-6 sm:mx-8 border-b border-neutral-200" />
