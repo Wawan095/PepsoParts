@@ -283,7 +283,7 @@ export default function LoginPage() {
     <div className="min-h-screen bg-sidebar flex flex-col items-center justify-center p-4">
       <div className="bg-white max-w-md w-full border border-neutral-200 shadow-2xl rounded-2xl overflow-hidden">
         {/* ── Header ── */}
-        <div className="text-center pt-8 pb-5 px-8 border-b border-neutral-200">
+        <div className="text-center pt-8 pb-5 px-6 sm:px-8">
           <div className="inline-block mb-2">
             <Logo size="lg" to="/" />
           </div>
@@ -291,6 +291,7 @@ export default function LoginPage() {
             Portal Masuk Akun
           </p>
         </div>
+        <div className="mx-6 sm:mx-8 border-b border-neutral-200" />
 
         {/* ── Content Area ── */}
         <div className="p-6 sm:p-8">
@@ -661,7 +662,8 @@ export default function LoginPage() {
         </div>
 
         {/* ── Footer ── */}
-        <div className="border-t border-neutral-200 px-6 sm:px-8 py-4 flex items-center justify-between bg-neutral-50/70">
+        <div className="mx-6 sm:mx-8 border-t border-neutral-200" />
+        <div className="px-6 sm:px-8 py-4 flex items-center justify-between">
           <Link to="/" className="text-xs text-muted-text hover:text-ink transition-colors">
             ← Kembali ke Katalog
           </Link>
